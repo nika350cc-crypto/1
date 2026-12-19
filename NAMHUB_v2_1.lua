@@ -1,303 +1,1287 @@
---====================================================
--- NAMHUB v2.1 | Executor UI
--- Mobile + PC | Neon purple / blue | Illustrative game thumbnails
--- Note: Script entries are placeholders until you add your own Lua code.
---====================================================
+--[[
+    NAMHUB / DEX UI v6 CLEAN
+    - Top bar: Logo + NAMHUB + Search + Minimize/Close
+    - Sidebar: Trang chủ / Script / Cài đặt + Thẻ VIP
+    - Trang chủ: Banner NAMHUB (ảnh 122914559940763)
+    - Script: Danh sách script + lọc bằng thanh tìm kiếm
+    - Cài đặt: Đầy đủ đổi Theme / Primary / Secondary / Toggles / Reset (không đè nhau)
+    - Dynamic Island, kéo thả chuột & cảm ứng, xác nhận đóng
+]]
 
 local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
-local GuiService = game:GetService("GuiService")
+local UIS = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
-local C = {
-    bg = Color3.fromRGB(9, 10, 24),
-    panel = Color3.fromRGB(17, 19, 42),
-    panel2 = Color3.fromRGB(25, 27, 57),
-    purple = Color3.fromRGB(139, 65, 255),
-    blue = Color3.fromRGB(58, 133, 255),
-    text = Color3.fromRGB(245, 243, 255),
-    muted = Color3.fromRGB(166, 166, 199),
-    line = Color3.fromRGB(75, 63, 145),
-    green = Color3.fromRGB(69, 220, 155),
-}
-
--- Roblox GameIcon thumbnails (fallback artwork appears if an icon cannot load).
-local Games = {
-    {name="Blox Fruits", desc="Auto Farm • Raid • Sea Events", emoji="🍎", placeId=2753915549, code=""},
-    {name="Blade Ball", desc="Auto Parry • Match utilities", emoji="⚔️", placeId=13772394625, code=""},
-    {name="Fisch", desc="Fishing • Sell • Explore", emoji="🎣", placeId=16732694052, code=""},
-    {name="Pet Simulator 99", desc="Pets • Eggs • Collection", emoji="🐾", placeId=8737899170, code=""},
-    {name="King Legacy", desc="Farm • Raid • Adventure", emoji="👑", placeId=4520749081, code=""},
-    {name="Project Slayers", desc="Quest • Explore • Combat", emoji="⚡", placeId=5956785391, code=""},
-}
-
-local function make(class, props, parent)
-    local obj = Instance.new(class)
-    for k,v in pairs(props or {}) do obj[k] = v end
-    obj.Parent = parent
-    return obj
+local parentGui = playerGui
+if type(gethui) == "function" then
+    local ok, res = pcall(gethui)
+    if ok and res then parentGui = res end
 end
 
-local function round(obj, px)
-    make("UICorner", {CornerRadius=UDim.new(0, px or 12)}, obj)
-end
-
-local function outline(obj, color, thickness, transparency)
-    make("UIStroke", {Color=color or C.line, Thickness=thickness or 1, Transparency=transparency or 0.15}, obj)
-end
-
-local function tween(obj, props, duration)
-    TweenService:Create(obj, TweenInfo.new(duration or 0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props):Play()
-end
-
-local parentGui
-pcall(function()
-    if typeof(gethui) == "function" then parentGui = gethui() end
-end)
-parentGui = parentGui or player:WaitForChild("PlayerGui")
-
-local old = parentGui:FindFirstChild("NAMHUB_V21")
+local old = parentGui:FindFirstChild("DexUI_Replica")
 if old then old:Destroy() end
 
-local gui = make("ScreenGui", {
-    Name="NAMHUB_V21", ResetOnSpawn=false, IgnoreGuiInset=true,
-    ZIndexBehavior=Enum.ZIndexBehavior.Sibling,
-}, parentGui)
+-- ============ ASSET ============
+local LOGO_ID = "rbxassetid://122914559940763"
 
-local scale = make("UIScale", {Scale=1}, gui)
-local camera = workspace.CurrentCamera
-local function resize()
-    local vp = camera and camera.ViewportSize or Vector2.new(900,600)
-    scale.Scale = math.clamp(math.min(vp.X/920, vp.Y/650), 0.58, 1)
+-- ============ THEMES ============
+local Themes = {
+    NamHub = {
+        Bg=Color3.fromRGB(10,11,26), Panel=Color3.fromRGB(17,19,42),
+        Card=Color3.fromRGB(20,22,48), Primary=Color3.fromRGB(138,92,255),
+        Secondary=Color3.fromRGB(80,175,255), Text=Color3.fromRGB(240,244,255),
+        SubText=Color3.fromRGB(155,165,205), Border=Color3.fromRGB(65,75,140),
+        AccentBg=Color3.fromRGB(92,68,225), Danger=Color3.fromRGB(255,90,110),
+        Success=Color3.fromRGB(70,235,140),
+    },
+    Ice = {
+        Bg=Color3.fromRGB(10,20,24), Panel=Color3.fromRGB(14,26,32),
+        Card=Color3.fromRGB(8,16,20), Primary=Color3.fromRGB(56,190,255),
+        Secondary=Color3.fromRGB(90,255,200), Text=Color3.fromRGB(232,244,248),
+        SubText=Color3.fromRGB(135,160,170), Border=Color3.fromRGB(40,78,90),
+        AccentBg=Color3.fromRGB(18,46,58), Danger=Color3.fromRGB(255,90,110),
+        Success=Color3.fromRGB(70,235,140),
+    },
+    Ocean = {
+        Bg=Color3.fromRGB(8,18,35), Panel=Color3.fromRGB(12,30,55),
+        Card=Color3.fromRGB(7,20,40), Primary=Color3.fromRGB(45,130,255),
+        Secondary=Color3.fromRGB(40,220,255), Text=Color3.fromRGB(230,240,255),
+        SubText=Color3.fromRGB(140,170,205), Border=Color3.fromRGB(35,75,130),
+        AccentBg=Color3.fromRGB(15,50,90), Danger=Color3.fromRGB(255,90,110),
+        Success=Color3.fromRGB(70,235,140),
+    },
+    Purple = {
+        Bg=Color3.fromRGB(20,12,30), Panel=Color3.fromRGB(32,18,48),
+        Card=Color3.fromRGB(19,12,30), Primary=Color3.fromRGB(180,100,255),
+        Secondary=Color3.fromRGB(255,100,220), Text=Color3.fromRGB(245,235,255),
+        SubText=Color3.fromRGB(175,150,195), Border=Color3.fromRGB(90,55,120),
+        AccentBg=Color3.fromRGB(50,25,70), Danger=Color3.fromRGB(255,90,110),
+        Success=Color3.fromRGB(70,235,140),
+    },
+    Sunset = {
+        Bg=Color3.fromRGB(30,15,15), Panel=Color3.fromRGB(48,23,22),
+        Card=Color3.fromRGB(27,13,15), Primary=Color3.fromRGB(255,130,90),
+        Secondary=Color3.fromRGB(255,195,90), Text=Color3.fromRGB(255,240,230),
+        SubText=Color3.fromRGB(190,155,145), Border=Color3.fromRGB(110,65,55),
+        AccentBg=Color3.fromRGB(60,30,25), Danger=Color3.fromRGB(255,90,110),
+        Success=Color3.fromRGB(70,235,140),
+    },
+    Mono = {
+        Bg=Color3.fromRGB(15,15,17), Panel=Color3.fromRGB(27,27,30),
+        Card=Color3.fromRGB(18,18,20), Primary=Color3.fromRGB(235,235,235),
+        Secondary=Color3.fromRGB(170,170,170), Text=Color3.fromRGB(245,245,245),
+        SubText=Color3.fromRGB(160,160,160), Border=Color3.fromRGB(75,75,75),
+        AccentBg=Color3.fromRGB(45,45,48), Danger=Color3.fromRGB(255,90,110),
+        Success=Color3.fromRGB(70,235,140),
+    }
+}
+
+local C = {}
+for k, v in pairs(Themes.NamHub) do C[k] = v end
+
+-- Trạng thái cài đặt
+local Settings = {
+    Theme = "NamHub",
+    PrimaryAccent = C.Primary,
+    SecondaryAccent = C.Secondary,
+    DualTone = true,
+    Glow = true,
+    Animations = true,
+}
+
+-- Danh sách binding màu để cập nhật đồng bộ
+local Bindings = {
+    panels = {},
+    cards = {},
+    borders = {},
+    primaryTexts = {},
+    subTexts = {},
+    accentBtns = {},
+    gradients = {},
+    toggles = {},
+}
+
+-- ============ HELPERS ============
+local function tween(obj, dur, props, style)
+    if not Settings.Animations then
+        for k, v in pairs(props) do
+            pcall(function() obj[k] = v end)
+        end
+        return
+    end
+    local t = TweenService:Create(obj,
+        TweenInfo.new(dur or 0.15, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        props)
+    t:Play()
+    return t
 end
-resize()
-if camera then camera:GetPropertyChangedSignal("ViewportSize"):Connect(resize) end
 
-local main = make("Frame", {
-    Name="Main", AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5),
-    Size=UDim2.fromOffset(860,570), BackgroundColor3=C.bg, BorderSizePixel=0,
-}, gui)
-round(main, 18); outline(main, C.purple, 2, 0.05)
-make("UIGradient", {Color=ColorSequence.new({ColorSequenceKeypoint.new(0,C.bg),ColorSequenceKeypoint.new(1,Color3.fromRGB(20,13,48))}), Rotation=35}, main)
-
--- Soft neon edge glow
-local glow = make("Frame", {Size=UDim2.new(1,10,1,10), Position=UDim2.fromOffset(-5,-5), BackgroundTransparency=1, ZIndex=0}, main)
-round(glow, 22); outline(glow, C.blue, 2, 0.45)
-main.ZIndex = 1
-
--- Header
-local header = make("Frame", {Size=UDim2.new(1,-20,0,66), Position=UDim2.fromOffset(10,10), BackgroundColor3=C.panel, BorderSizePixel=0}, main)
-round(header, 14); outline(header, C.line, 1)
-local logo = make("TextLabel", {BackgroundTransparency=1, Position=UDim2.fromOffset(16,6), Size=UDim2.fromOffset(205,30), Font=Enum.Font.GothamBlack, Text="✦ NAMHUB", TextColor3=C.text, TextSize=25, TextXAlignment=Enum.TextXAlignment.Left}, header)
-local subtitle = make("TextLabel", {BackgroundTransparency=1, Position=UDim2.fromOffset(18,36), Size=UDim2.fromOffset(220,18), Font=Enum.Font.Gotham, Text="SCRIPT HUB  •  v2.1", TextColor3=C.muted, TextSize=11, TextXAlignment=Enum.TextXAlignment.Left}, header)
-
-local search = make("TextBox", {Position=UDim2.new(0,235,0,14), Size=UDim2.new(1,-365,0,38), BackgroundColor3=C.bg, ClearTextOnFocus=false, PlaceholderText="⌕   Tìm game hoặc script...", PlaceholderColor3=C.muted, Text="", TextColor3=C.text, Font=Enum.Font.Gotham, TextSize=13}, header)
-round(search, 10); outline(search, C.line, 1)
-
-local minimize = make("TextButton", {Position=UDim2.new(1,-105,0,13), Size=UDim2.fromOffset(38,38), BackgroundColor3=C.panel2, Text="—", TextColor3=C.text, Font=Enum.Font.GothamBold, TextSize=20}, header)
-round(minimize, 10); outline(minimize, C.line, 1)
-local close = make("TextButton", {Position=UDim2.new(1,-57,0,13), Size=UDim2.fromOffset(38,38), BackgroundColor3=Color3.fromRGB(65,26,86), Text="×", TextColor3=C.text, Font=Enum.Font.GothamBold, TextSize=23}, header)
-round(close, 10); outline(close, C.purple, 1)
-
--- Sidebar
-local sidebar = make("Frame", {Position=UDim2.fromOffset(10,86), Size=UDim2.fromOffset(160,474), BackgroundColor3=C.panel, BorderSizePixel=0}, main)
-round(sidebar, 14); outline(sidebar, C.line, 1)
-local navTitle = make("TextLabel", {BackgroundTransparency=1, Position=UDim2.fromOffset(15,15), Size=UDim2.new(1,-30,0,20), Text="ĐIỀU HƯỚNG", TextColor3=C.muted, Font=Enum.Font.GothamBold, TextSize=10, TextXAlignment=Enum.TextXAlignment.Left}, sidebar)
-
-local content = make("Frame", {Position=UDim2.fromOffset(182,86), Size=UDim2.new(1,-192,1,-96), BackgroundTransparency=1}, main)
-local pages = {}
-for _, name in ipairs({"Trang chủ","Script","Công cụ"}) do
-    pages[name] = make("ScrollingFrame", {Name=name, Size=UDim2.fromScale(1,1), BackgroundTransparency=1, BorderSizePixel=0, ScrollBarThickness=3, ScrollBarImageColor3=C.purple, CanvasSize=UDim2.new()}, content)
+local function corner(obj, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius or 8)
+    c.Parent = obj
+    return c
 end
 
-local activePage = "Trang chủ"
-local navButtons = {}
-local function switchPage(name)
-    activePage = name
-    for pageName,page in pairs(pages) do page.Visible = pageName == name end
-    for pageName,btn in pairs(navButtons) do
-        tween(btn, {BackgroundColor3 = pageName == name and Color3.fromRGB(68,34,125) or C.panel2}, 0.16)
-        local st = btn:FindFirstChildOfClass("UIStroke")
-        if st then st.Color = pageName == name and C.purple or C.line end
+local function outline(obj, color, transparency, thickness)
+    local s = Instance.new("UIStroke")
+    s.Color = color or C.Border
+    s.Thickness = thickness or 1
+    s.Transparency = transparency or 0.4
+    s.Parent = obj
+    return s
+end
+
+local function label(parent, text, size, pos, textSize, color, font, bindType)
+    local l = Instance.new("TextLabel")
+    l.BackgroundTransparency = 1
+    l.Text = text
+    l.Size = size
+    l.Position = pos
+    l.Font = font or Enum.Font.Gotham
+    l.TextSize = textSize or 12
+    l.TextColor3 = color or C.Text
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.Parent = parent
+    if bindType and Bindings[bindType] then
+        table.insert(Bindings[bindType], l)
+    end
+    return l
+end
+
+local function button(parent, text, size, pos, isAccent)
+    local b = Instance.new("TextButton")
+    b.Size = size
+    b.Position = pos
+    b.BackgroundColor3 = isAccent and C.AccentBg or C.Panel
+    b.Text = text
+    b.TextColor3 = C.Text
+    b.Font = Enum.Font.GothamMedium
+    b.TextSize = 11
+    b.AutoButtonColor = false
+    b.Parent = parent
+    corner(b, 7)
+    local st = outline(b, isAccent and C.Primary or C.Border, 0.4)
+    if isAccent then
+        table.insert(Bindings.accentBtns, { btn = b, stroke = st })
+    end
+    return b
+end
+
+local function logoImage(parent, size, pos, radius)
+    local img = Instance.new("ImageLabel")
+    img.BackgroundTransparency = 1
+    img.Image = LOGO_ID
+    img.ScaleType = Enum.ScaleType.Crop
+    img.Size = UDim2.fromOffset(size, size)
+    img.Position = pos
+    img.Parent = parent
+    corner(img, radius or 6)
+    local st = outline(img, C.Primary, 0.3)
+    return img, st
+end
+
+-- ============ VECTOR ICONS ============
+local function makeIcon(parent, kind, color, sz)
+    sz = sz or 16
+    local holder = Instance.new("Frame")
+    holder.Name = "Icon_" .. kind
+    holder.Size = UDim2.fromOffset(sz, sz)
+    holder.AnchorPoint = Vector2.new(0.5, 0.5)
+    holder.Position = UDim2.fromScale(0.5, 0.5)
+    holder.BackgroundTransparency = 1
+    holder.Parent = parent
+
+    local col = color or C.Primary
+    local s = sz / 20
+
+    local function part(w, h, pos, rounded, isStroke)
+        local f = Instance.new("Frame")
+        f.Size = UDim2.fromOffset(w * s, h * s)
+        f.Position = pos
+        f.AnchorPoint = Vector2.new(0.5, 0.5)
+        f.BackgroundColor3 = col
+        f.BackgroundTransparency = isStroke and 1 or 0
+        f.BorderSizePixel = 0
+        f.Parent = holder
+        if rounded then corner(f, math.max(1, rounded * s)) end
+        if isStroke then
+            local st = Instance.new("UIStroke")
+            st.Color = col
+            st.Thickness = 1.5
+            st.Parent = f
+        end
+        return f
+    end
+
+    if kind == "home" then
+        part(13, 11, UDim2.new(0.5, 0, 0.62, 0), 2, false)
+        local roof = part(14, 3, UDim2.new(0.5, 0, 0.3, 0), 1, false)
+        roof.Rotation = 45
+    elseif kind == "script" then
+        part(13, 15, UDim2.new(0.5, 0, 0.5, 0), 2, true)
+        part(7, 1.5, UDim2.new(0.5, 0, 0.34, 0), 0.8, false)
+        part(7, 1.5, UDim2.new(0.5, 0, 0.5, 0), 0.8, false)
+        part(5, 1.5, UDim2.new(0.42, 0, 0.66, 0), 0.8, false)
+    elseif kind == "settings" then
+        part(15, 15, UDim2.new(0.5, 0, 0.5, 0), 7, true)
+        part(6, 6, UDim2.new(0.5, 0, 0.5, 0), 3, false)
+        part(18, 2, UDim2.new(0.5, 0, 0.5, 0), 1, false)
+    elseif kind == "search" then
+        part(11, 11, UDim2.new(0.45, 0, 0.45, 0), 5, true)
+        local h = part(5.5, 2, UDim2.new(0.7, 0, 0.7, 0), 1, false)
+        h.Rotation = 45
+    elseif kind == "close" then
+        part(11, 2, UDim2.new(0.5, 0, 0.5, 0), 1, false).Rotation = 45
+        part(11, 2, UDim2.new(0.5, 0, 0.5, 0), 1, false).Rotation = -45
+    elseif kind == "minimize" then
+        part(11, 2, UDim2.new(0.5, 0, 0.5, 0), 1, false)
+    elseif kind == "warning" then
+        part(15, 15, UDim2.new(0.5, 0, 0.5, 0), 7, true)
+        part(2, 7, UDim2.new(0.5, 0, 0.42, 0), 1, false)
+        part(2, 2, UDim2.new(0.5, 0, 0.66, 0), 1, false)
+    elseif kind == "discord" then
+        part(14, 10, UDim2.new(0.5, 0, 0.55, 0), 5, false)
+        part(3, 3, UDim2.new(0.38, 0, 0.55, 0), 1.5, false).BackgroundColor3 = C.Bg
+        part(3, 3, UDim2.new(0.62, 0, 0.55, 0), 1.5, false).BackgroundColor3 = C.Bg
+    elseif kind == "youtube" then
+        part(15, 11, UDim2.new(0.5, 0, 0.5, 0), 3, false)
+        local tri = part(5, 5, UDim2.new(0.52, 0, 0.5, 0), 1, false)
+        tri.BackgroundColor3 = C.Bg
+        tri.Rotation = 45
+    elseif kind == "palette" then
+        part(15, 15, UDim2.new(0.5, 0, 0.5, 0), 7, true)
+        part(3.5, 3.5, UDim2.new(0.35, 0, 0.35, 0), 2, false)
+        part(3.5, 3.5, UDim2.new(0.65, 0, 0.35, 0), 2, false)
+        part(3.5, 3.5, UDim2.new(0.5, 0, 0.68, 0), 2, false)
+    elseif kind == "droplet" then
+        part(11, 11, UDim2.new(0.5, 0, 0.55, 0), 5, true)
+        local top = part(7, 7, UDim2.new(0.5, 0, 0.32, 0), 2, false)
+        top.Rotation = 45
+    elseif kind == "sparkle" then
+        part(3.5, 15, UDim2.new(0.5, 0, 0.5, 0), 2, false)
+        part(15, 3.5, UDim2.new(0.5, 0, 0.5, 0), 2, false)
+        part(5, 5, UDim2.new(0.5, 0, 0.5, 0), 2.5, false)
+    end
+    return holder
+end
+
+local function recolorIcon(holder, newColor)
+    for _, d in ipairs(holder:GetDescendants()) do
+        if d:IsA("Frame") then
+            if d.BackgroundTransparency < 1 then
+                d.BackgroundColor3 = newColor
+            end
+            local st = d:FindFirstChildWhichIsA("UIStroke")
+            if st then st.Color = newColor end
+        end
     end
 end
 
-for i,name in ipairs({"Trang chủ","Script","Công cụ"}) do
-    local icon = ({"⌂","</>","⚙"})[i]
-    local btn = make("TextButton", {Position=UDim2.fromOffset(10,48+(i-1)*52), Size=UDim2.new(1,-20,0,42), BackgroundColor3=C.panel2, Text=icon.."   "..name, TextColor3=C.text, Font=Enum.Font.GothamSemibold, TextSize=13, TextXAlignment=Enum.TextXAlignment.Left}, sidebar)
-    round(btn, 10); outline(btn, C.line, 1); navButtons[name]=btn
-    make("UIPadding", {PaddingLeft=UDim.new(0,12)}, btn)
-    btn.MouseButton1Click:Connect(function() switchPage(name) end)
-end
+-- ============ SCREEN GUI ============
+local gui = Instance.new("ScreenGui")
+gui.Name = "DexUI_Replica"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = parentGui
 
-local profile = make("Frame", {Position=UDim2.new(0,10,1,-72), Size=UDim2.new(1,-20,0,58), BackgroundColor3=C.panel2, BorderSizePixel=0}, sidebar)
-round(profile, 11); outline(profile, C.line, 1)
-make("TextLabel", {BackgroundColor3=Color3.fromRGB(54,38,104), Position=UDim2.fromOffset(8,8), Size=UDim2.fromOffset(40,40), Text="👑", TextSize=22, Font=Enum.Font.GothamBold}, profile)
-round(profile:FindFirstChildOfClass("TextLabel"), 20)
-make("TextLabel", {BackgroundTransparency=1, Position=UDim2.fromOffset(56,9), Size=UDim2.new(1,-60,0,19), Text=player.DisplayName, TextColor3=C.text, Font=Enum.Font.GothamBold, TextSize=12, TextXAlignment=Enum.TextXAlignment.Left}, profile)
-make("TextLabel", {BackgroundTransparency=1, Position=UDim2.fromOffset(56,29), Size=UDim2.new(1,-60,0,16), Text="NAMHUB MEMBER", TextColor3=C.purple, Font=Enum.Font.GothamBold, TextSize=9, TextXAlignment=Enum.TextXAlignment.Left}, profile)
+-- ============ MAIN WINDOW ============
+local BASE_W, BASE_H = 860, 510
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.fromOffset(BASE_W, BASE_H)
+main.Position = UDim2.fromScale(0.5, 0.5)
+main.AnchorPoint = Vector2.new(0.5, 0.5)
+main.BackgroundColor3 = C.Bg
+main.BorderSizePixel = 0
+main.ClipsDescendants = true
+main.Parent = gui
+corner(main, 16)
+local mainStroke = outline(main, C.Primary, 0.25, 2)
 
-local function text(parent, value, pos, size, font, color, textSize, align)
-    return make("TextLabel", {BackgroundTransparency=1, Position=pos, Size=size, Text=value, TextColor3=color or C.text, Font=font or Enum.Font.Gotham, TextSize=textSize or 13, TextXAlignment=align or Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Center, TextWrapped=true}, parent)
-end
+local mainGrad = Instance.new("UIGradient")
+mainGrad.Color = ColorSequence.new(Color3.fromRGB(20, 22, 50), Color3.fromRGB(9, 10, 24))
+mainGrad.Rotation = 45
+mainGrad.Parent = main
 
--- Home page
-local home = pages["Trang chủ"]
-local hero = make("Frame", {Position=UDim2.fromOffset(4,4), Size=UDim2.new(1,-8,0,150), BackgroundColor3=Color3.fromRGB(38,20,83), BorderSizePixel=0}, home)
-round(hero, 15); outline(hero, C.purple, 1)
-make("UIGradient", {Color=ColorSequence.new(C.purple, C.blue), Rotation=15}, hero)
-text(hero, "WELCOME TO", UDim2.fromOffset(20,18), UDim2.fromOffset(250,20), Enum.Font.GothamBold, Color3.fromRGB(225,211,255), 11)
-text(hero, "NAMHUB SCRIPT HUB", UDim2.fromOffset(18,43), UDim2.new(1,-35,0,42), Enum.Font.GothamBlack, C.text, 25)
-text(hero, "Khám phá script và tiện ích Roblox trong một giao diện.", UDim2.fromOffset(20,91), UDim2.new(1,-40,0,28), Enum.Font.Gotham, C.text, 12)
-local heroMark = text(hero, "✦", UDim2.new(1,-100,0,12), UDim2.fromOffset(75,110), Enum.Font.GothamBlack, Color3.fromRGB(255,255,255), 70, Enum.TextXAlignment.Center)
-heroMark.TextTransparency = 0.78
+local scale = Instance.new("UIScale")
+scale.Parent = main
 
-text(home, "NỔI BẬT", UDim2.fromOffset(6,170), UDim2.new(1,-12,0,25), Enum.Font.GothamBold, C.text, 15)
-local homeInfo = make("Frame", {Position=UDim2.fromOffset(4,202), Size=UDim2.new(1,-8,0,100), BackgroundColor3=C.panel, BorderSizePixel=0}, home)
-round(homeInfo, 12); outline(homeInfo, C.line, 1)
-text(homeInfo, "✧  6 GAME ĐƯỢC THÊM SẴN", UDim2.fromOffset(14,12), UDim2.new(1,-25,0,25), Enum.Font.GothamBold, C.text, 14)
-text(homeInfo, "Blox Fruits  •  Blade Ball  •  Fisch\nPet Simulator 99  •  King Legacy  •  Project Slayers", UDim2.fromOffset(14,42), UDim2.new(1,-25,0,45), Enum.Font.Gotham, C.muted, 12)
-local homeGo = make("TextButton", {Position=UDim2.fromOffset(4,316), Size=UDim2.fromOffset(180,40), BackgroundColor3=C.purple, Text="MỞ DANH SÁCH SCRIPT  →", TextColor3=C.text, Font=Enum.Font.GothamBold, TextSize=11}, home)
-round(homeGo, 10); homeGo.MouseButton1Click:Connect(function() switchPage("Script") end)
-home.CanvasSize = UDim2.fromOffset(0,370)
-
--- Script page header + search results
-local scriptPage = pages["Script"]
-text(scriptPage, "Danh sách Script", UDim2.fromOffset(5,3), UDim2.new(1,-10,0,30), Enum.Font.GothamBold, C.text, 19)
-text(scriptPage, "Chọn game để xem mục script tương ứng", UDim2.fromOffset(6,32), UDim2.new(1,-12,0,20), Enum.Font.Gotham, C.muted, 11)
-local gridHolder = make("Frame", {Position=UDim2.fromOffset(3,62), Size=UDim2.new(1,-6,0,0), BackgroundTransparency=1}, scriptPage)
-local grid = make("UIGridLayout", {CellSize=UDim2.new(0.5,-7,0,174), CellPadding=UDim2.fromOffset(10,10), SortOrder=Enum.SortOrder.LayoutOrder}, gridHolder)
-local cardEntries = {}
-
-for index,data in ipairs(Games) do
-    local card = make("Frame", {BackgroundColor3=C.panel, BorderSizePixel=0, LayoutOrder=index}, gridHolder)
-    round(card, 12); outline(card, C.line, 1)
-    local thumbWrap = make("Frame", {Position=UDim2.fromOffset(8,8), Size=UDim2.new(1,-16,0,82), BackgroundColor3=Color3.fromRGB(41,26,86), BorderSizePixel=0, ClipsDescendants=true}, card)
-    round(thumbWrap, 9)
-    make("UIGradient", {Color=ColorSequence.new(C.purple, C.blue), Rotation=25}, thumbWrap)
-    local fallback = make("TextLabel", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, Text=data.emoji, TextSize=44, Font=Enum.Font.GothamBlack, TextColor3=C.text}, thumbWrap)
-    local thumb = make("ImageLabel", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, Image="rbxthumb://type=GameIcon&id="..tostring(data.placeId).."&w=256&h=256", ScaleType=Enum.ScaleType.Crop}, thumbWrap)
-    round(thumb, 9)
-    thumb:GetPropertyChangedSignal("IsLoaded"):Connect(function()
-        if thumb.IsLoaded then fallback.Visible = false end
-    end)
-    task.delay(5, function() if thumb.Parent and not thumb.IsLoaded then thumb.Visible = false end end)
-
-    text(card, data.name, UDim2.fromOffset(10,95), UDim2.new(1,-20,0,22), Enum.Font.GothamBold, C.text, 13)
-    text(card, data.desc, UDim2.fromOffset(10,117), UDim2.new(1,-20,0,18), Enum.Font.Gotham, C.muted, 10)
-    local run = make("TextButton", {Position=UDim2.new(0,9,1,-38), Size=UDim2.new(0.5,-13,0,29), BackgroundColor3=C.purple, Text="▶  Chạy", TextColor3=C.text, Font=Enum.Font.GothamBold, TextSize=11}, card)
-    round(run, 8)
-    local copy = make("TextButton", {Position=UDim2.new(0.5,4,1,-38), Size=UDim2.new(0.5,-13,0,29), BackgroundColor3=C.panel2, Text="▣  Copy", TextColor3=C.text, Font=Enum.Font.GothamBold, TextSize=11}, card)
-    round(copy, 8); outline(copy, C.purple, 1)
-    run.MouseButton1Click:Connect(function()
-        if data.code == "" then
-            run.Text = "Chưa có code"
-            task.delay(1.3, function() if run.Parent then run.Text = "▶  Chạy" end end)
-            return
-        end
-        if type(loadstring) ~= "function" then return end
-        local fn,err = loadstring(data.code)
-        if not fn then warn("NAMHUB compile error:",err); return end
-        local ok, result = pcall(fn)
-        if not ok then warn("NAMHUB runtime error:",result) end
-    end)
-    copy.MouseButton1Click:Connect(function()
-        if data.code == "" then
-            copy.Text = "Chưa có code"
-            task.delay(1.3, function() if copy.Parent then copy.Text = "▣  Copy" end end)
-            return
-        end
-        if type(setclipboard) == "function" then
-            setclipboard(data.code)
-            copy.Text = "✓ Đã copy"
-            task.delay(1.3, function() if copy.Parent then copy.Text = "▣  Copy" end end)
-        end
-    end)
-    table.insert(cardEntries, {frame=card, data=data})
-end
-
-grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    gridHolder.Size = UDim2.new(1,-6,0,grid.AbsoluteContentSize.Y)
-    scriptPage.CanvasSize = UDim2.fromOffset(0,grid.AbsoluteContentSize.Y+80)
-end)
-
--- Search filters game cards
-search:GetPropertyChangedSignal("Text"):Connect(function()
-    local q = string.lower(search.Text)
-    for _,entry in ipairs(cardEntries) do
-        local hay = string.lower(entry.data.name.." "..entry.data.desc)
-        entry.frame.Visible = (q == "" or string.find(hay,q,1,true) ~= nil)
-    end
-    task.defer(function()
-        gridHolder.Size = UDim2.new(1,-6,0,grid.AbsoluteContentSize.Y)
-        scriptPage.CanvasSize = UDim2.fromOffset(0,grid.AbsoluteContentSize.Y+80)
-    end)
-end)
-
--- Tools page: safe UI helpers / visual toggles
-local toolsPage = pages["Công cụ"]
-text(toolsPage, "Công cụ tiện ích", UDim2.fromOffset(5,4), UDim2.new(1,-10,0,30), Enum.Font.GothamBold, C.text, 19)
-text(toolsPage, "Các nút giao diện mẫu có thể bật/tắt ngay.", UDim2.fromOffset(6,34), UDim2.new(1,-12,0,20), Enum.Font.Gotham, C.muted, 11)
-local toolStatus = text(toolsPage, "Trạng thái: Sẵn sàng", UDim2.fromOffset(8,68), UDim2.new(1,-16,0,25), Enum.Font.GothamSemibold, C.green, 12)
-local toolNames = {"Hiệu ứng UI", "Ẩn / hiện giao diện", "Đổi màu neon", "Thông tin phiên bản"}
-for i,name in ipairs(toolNames) do
-    local b = make("TextButton", {Position=UDim2.fromOffset(5,104+(i-1)*52), Size=UDim2.new(1,-10,0,42), BackgroundColor3=C.panel2, Text=name.."     →", TextColor3=C.text, Font=Enum.Font.GothamSemibold, TextSize=12}, toolsPage)
-    round(b, 10); outline(b, C.line, 1)
-    b.MouseButton1Click:Connect(function()
-        if i == 1 then
-            toolStatus.Text = "Trạng thái: Hiệu ứng UI đang bật"
-            tween(main, {BackgroundColor3=Color3.fromRGB(15,10,34)}, 0.25)
-        elseif i == 2 then
-            main.Visible = false
-            local reopen = gui:FindFirstChild("ReopenButton")
-            if not reopen then
-                reopen = make("TextButton", {Name="ReopenButton", AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,12,0.5,0), Size=UDim2.fromOffset(54,54), BackgroundColor3=C.purple, Text="N", TextColor3=C.text, Font=Enum.Font.GothamBlack, TextSize=24}, gui)
-                round(reopen, 18); outline(reopen, C.blue, 2)
-                reopen.MouseButton1Click:Connect(function() main.Visible=true; reopen:Destroy() end)
-            end
-        elseif i == 3 then
-            C.purple, C.blue = C.blue, C.purple
-            toolStatus.Text = "Trạng thái: Đã đổi màu nhấn"
-            for _,obj in ipairs(gui:GetDescendants()) do
-                if obj:IsA("UIStroke") and obj.Color ~= C.line then obj.Color = C.purple end
-            end
-        else
-            toolStatus.Text = "NAMHUB v2.1 • Mobile + PC"
-        end
-    end)
-end
-toolsPage.CanvasSize = UDim2.fromOffset(0,330)
-
--- Window controls
 local minimized = false
-minimize.MouseButton1Click:Connect(function()
-    minimized = not minimized
-    for _,child in ipairs(main:GetChildren()) do
-        if child ~= header and child ~= glow then child.Visible = not minimized end
-    end
-    main.Size = minimized and UDim2.fromOffset(860,86) or UDim2.fromOffset(860,570)
-    minimize.Text = minimized and "+" or "—"
-end)
-close.MouseButton1Click:Connect(function() gui:Destroy() end)
+local savedSize = UDim2.fromOffset(BASE_W, BASE_H)
+local savedPos = UDim2.fromScale(0.5, 0.5)
 
--- Drag window from header
-local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
-header.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true; dragStart = input.Position; startPos = main.Position
-        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging=false end end)
+local function fit()
+    local cam = Workspace.CurrentCamera
+    if not cam then return end
+    local vp = cam.ViewportSize
+    local s = math.min(1, (vp.X - 20) / BASE_W, (vp.Y - 20) / BASE_H)
+    scale.Scale = math.max(0.35, s)
+end
+
+local camConn
+local function bindCamera()
+    if camConn then camConn:Disconnect() end
+    local cam = Workspace.CurrentCamera
+    if cam then
+        camConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+    end
+    fit()
+end
+Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
+bindCamera()
+
+-- ============ TOP BAR ============
+local top = Instance.new("Frame")
+top.Name = "TopBar"
+top.Size = UDim2.new(1, 0, 0, 58)
+top.BackgroundTransparency = 1
+top.ZIndex = 2
+top.Parent = main
+
+-- Logo + Tên NAMHUB
+local topLogoBox = Instance.new("Frame")
+topLogoBox.Size = UDim2.fromOffset(40, 40)
+topLogoBox.Position = UDim2.fromOffset(14, 9)
+topLogoBox.BackgroundColor3 = C.AccentBg
+topLogoBox.BorderSizePixel = 0
+topLogoBox.Parent = top
+corner(topLogoBox, 10)
+local topLogoStroke = outline(topLogoBox, C.Primary, 0.25)
+
+local topLogoImg = Instance.new("ImageLabel")
+topLogoImg.BackgroundTransparency = 1
+topLogoImg.Image = LOGO_ID
+topLogoImg.ScaleType = Enum.ScaleType.Crop
+topLogoImg.Size = UDim2.fromScale(0.86, 0.86)
+topLogoImg.AnchorPoint = Vector2.new(0.5, 0.5)
+topLogoImg.Position = UDim2.fromScale(0.5, 0.5)
+topLogoImg.Parent = topLogoBox
+corner(topLogoImg, 8)
+
+local brandTitle = label(top, "NAMHUB", UDim2.fromOffset(130, 22), UDim2.fromOffset(64, 8), 18, C.Text, Enum.Font.GothamBlack)
+local brandGrad = Instance.new("UIGradient")
+brandGrad.Color = ColorSequence.new(Color3.new(1,1,1), C.Primary)
+brandGrad.Parent = brandTitle
+
+label(top, "Script Hub • Make it better!", UDim2.fromOffset(220, 15), UDim2.fromOffset(64, 31), 10, C.SubText, Enum.Font.GothamMedium, "subTexts")
+
+-- Thanh tìm kiếm
+local searchWrap = Instance.new("Frame")
+searchWrap.Size = UDim2.fromOffset(280, 34)
+searchWrap.Position = UDim2.new(0.5, -10, 0, 12)
+searchWrap.BackgroundColor3 = C.Panel
+searchWrap.BackgroundTransparency = 0.15
+searchWrap.Parent = top
+corner(searchWrap, 10)
+outline(searchWrap, C.Border, 0.5)
+table.insert(Bindings.panels, searchWrap)
+
+local searchIconHolder = Instance.new("Frame")
+searchIconHolder.Size = UDim2.fromOffset(16, 16)
+searchIconHolder.Position = UDim2.fromOffset(10, 9)
+searchIconHolder.BackgroundTransparency = 1
+searchIconHolder.Parent = searchWrap
+makeIcon(searchIconHolder, "search", C.SubText, 14)
+
+local searchBox = Instance.new("TextBox")
+searchBox.Size = UDim2.new(1, -36, 1, 0)
+searchBox.Position = UDim2.fromOffset(32, 0)
+searchBox.BackgroundTransparency = 1
+searchBox.Text = ""
+searchBox.PlaceholderText = "Tìm kiếm script..."
+searchBox.PlaceholderColor3 = C.SubText
+searchBox.TextColor3 = C.Text
+searchBox.Font = Enum.Font.Gotham
+searchBox.TextSize = 12
+searchBox.TextXAlignment = Enum.TextXAlignment.Left
+searchBox.ClearTextOnFocus = false
+searchBox.Parent = searchWrap
+
+-- Nút Minimize / Close
+local function windowBtn(iconKind, pos, hoverCol, iconCol)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(32, 32)
+    b.Position = pos
+    b.BackgroundColor3 = C.Panel
+    b.BackgroundTransparency = 0.25
+    b.Text = ""
+    b.AutoButtonColor = false
+    b.Parent = top
+    corner(b, 9)
+    local st = outline(b, C.Border, 0.5)
+    table.insert(Bindings.panels, b)
+    makeIcon(b, iconKind, iconCol or C.Text, 15)
+
+    b.MouseEnter:Connect(function()
+        tween(b, 0.12, { BackgroundTransparency = 0 })
+        tween(st, 0.12, { Color = hoverCol or C.Primary })
+    end)
+    b.MouseLeave:Connect(function()
+        tween(b, 0.12, { BackgroundTransparency = 0.25 })
+        tween(st, 0.12, { Color = C.Border })
+    end)
+    return b
+end
+
+local minBtn = windowBtn("minimize", UDim2.new(1, -84, 0, 13))
+local closeBtn = windowBtn("close", UDim2.new(1, -44, 0, 13), C.Danger, Color3.fromRGB(255, 110, 125))
+
+-- ============ DYNAMIC ISLAND ============
+local island = Instance.new("TextButton")
+island.Name = "DynamicIsland"
+island.Size = UDim2.fromOffset(148, 34)
+island.Position = UDim2.new(0.5, 0, 0, 6)
+island.AnchorPoint = Vector2.new(0.5, 0)
+island.BackgroundColor3 = Color3.fromRGB(8, 9, 20)
+island.BackgroundTransparency = 0.05
+island.Text = ""
+island.AutoButtonColor = false
+island.Visible = false
+island.Parent = gui
+corner(island, 17)
+outline(island, C.Primary, 0.25)
+
+local islandPulse = Instance.new("Frame")
+islandPulse.Size = UDim2.fromOffset(20, 20)
+islandPulse.Position = UDim2.fromOffset(7, 7)
+islandPulse.BackgroundColor3 = C.Primary
+islandPulse.BackgroundTransparency = 0.5
+islandPulse.BorderSizePixel = 0
+islandPulse.Parent = island
+corner(islandPulse, 6)
+
+task.spawn(function()
+    while island.Parent do
+        if island.Visible then
+            local t = TweenService:Create(islandPulse,
+                TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                { Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(1, 1), BackgroundTransparency = 1 })
+            t:Play()
+            t.Completed:Wait()
+            islandPulse.Size = UDim2.fromOffset(20, 20)
+            islandPulse.Position = UDim2.fromOffset(7, 7)
+            islandPulse.BackgroundTransparency = 0.5
+        else
+            task.wait(0.2)
+        end
     end
 end)
-header.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput=input end
+
+local islandLogo = Instance.new("ImageLabel")
+islandLogo.BackgroundTransparency = 1
+islandLogo.Image = LOGO_ID
+islandLogo.ScaleType = Enum.ScaleType.Crop
+islandLogo.Size = UDim2.fromOffset(20, 20)
+islandLogo.Position = UDim2.fromOffset(7, 7)
+islandLogo.ZIndex = 2
+islandLogo.Parent = island
+corner(islandLogo, 6)
+
+local islandLbl = label(island, "NamHub", UDim2.new(1, -34, 1, 0), UDim2.fromOffset(32, 0), 12, C.Text, Enum.Font.GothamBold)
+islandLbl.TextYAlignment = Enum.TextYAlignment.Center
+
+local function restore()
+    if not minimized then return end
+    minimized = false
+    island.Visible = false
+    main.Visible = true
+    main.Size = UDim2.fromOffset(0, 0)
+    main.Position = UDim2.fromScale(0.5, 0.5)
+    tween(main, 0.26, { Size = savedSize, Position = savedPos }, Enum.EasingStyle.Back)
+end
+island.MouseButton1Click:Connect(restore)
+
+local function minimize()
+    if minimized then return end
+    minimized = true
+    savedSize = UDim2.fromOffset(BASE_W, BASE_H)
+    savedPos = main.Position
+    tween(main, 0.2, { Size = UDim2.fromOffset(0, 0) })
+    task.delay(0.22, function()
+        if not gui.Parent then return end
+        main.Visible = false
+        island.Visible = true
+        island.Size = UDim2.fromOffset(0, 34)
+        tween(island, 0.22, { Size = UDim2.fromOffset(148, 34) }, Enum.EasingStyle.Back)
+    end)
+end
+minBtn.MouseButton1Click:Connect(minimize)
+
+-- ============ CLOSE CONFIRMATION ============
+local overlay = Instance.new("Frame")
+overlay.Size = UDim2.fromScale(1, 1)
+overlay.BackgroundColor3 = Color3.new(0, 0, 0)
+overlay.BackgroundTransparency = 0.45
+overlay.Visible = false
+overlay.ZIndex = 120
+overlay.Parent = main
+
+local confirm = Instance.new("Frame")
+confirm.Size = UDim2.fromOffset(300, 165)
+confirm.Position = UDim2.fromScale(0.5, 0.5)
+confirm.AnchorPoint = Vector2.new(0.5, 0.5)
+confirm.BackgroundColor3 = C.Panel
+confirm.BorderSizePixel = 0
+confirm.ZIndex = 121
+confirm.Parent = overlay
+corner(confirm, 14)
+outline(confirm, C.Primary, 0.2, 1.5)
+table.insert(Bindings.panels, confirm)
+
+local warnHolder = Instance.new("Frame")
+warnHolder.Size = UDim2.fromOffset(38, 38)
+warnHolder.Position = UDim2.new(0.5, -19, 0, 14)
+warnHolder.BackgroundColor3 = Color3.fromRGB(50, 20, 28)
+warnHolder.BorderSizePixel = 0
+warnHolder.ZIndex = 122
+warnHolder.Parent = confirm
+corner(warnHolder, 10)
+outline(warnHolder, C.Danger, 0.4)
+makeIcon(warnHolder, "warning", C.Danger, 22)
+
+local confirmTitle = label(confirm, "Đóng NAMHUB?", UDim2.new(1, -20, 0, 24), UDim2.fromOffset(10, 58), 15, C.Text, Enum.Font.GothamBold)
+confirmTitle.TextXAlignment = Enum.TextXAlignment.Center
+
+local confirmDesc = label(confirm, "Bạn có chắc muốn đóng giao diện không?", UDim2.new(1, -20, 0, 24), UDim2.fromOffset(10, 84), 11, C.SubText)
+confirmDesc.TextXAlignment = Enum.TextXAlignment.Center
+
+local cancelConfirm = button(confirm, "Hủy", UDim2.fromOffset(115, 32), UDim2.new(0, 24, 1, -46))
+local deleteConfirm = button(confirm, "Đóng", UDim2.fromOffset(115, 32), UDim2.new(1, -139, 1, -46))
+deleteConfirm.BackgroundColor3 = Color3.fromRGB(170, 45, 65)
+deleteConfirm.TextColor3 = Color3.fromRGB(255, 235, 235)
+
+closeBtn.MouseButton1Click:Connect(function() overlay.Visible = true end)
+cancelConfirm.MouseButton1Click:Connect(function() overlay.Visible = false end)
+deleteConfirm.MouseButton1Click:Connect(function() gui:Destroy() end)
+
+-- ============ DRAG ============
+local dragging, dragStart, startPos
+top.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+    end
 end)
 UIS.InputChanged:Connect(function(input)
-    if dragging and input == dragInput then
+    if not dragging then return end
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
         local delta = input.Position - dragStart
-        main.Position = UDim2.new(startPos.X.Scale,startPos.X.Offset+delta.X,startPos.Y.Scale,startPos.Y.Offset+delta.Y)
+        main.Position = UDim2.new(
+            startPos.X.Scale, startPos.X.Offset + delta.X,
+            startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
     end
 end)
 
-switchPage("Trang chủ")
-print("NAMHUB v2.1 loaded")
+-- ============ SIDEBAR ============
+local sidebar = Instance.new("Frame")
+sidebar.Name = "Sidebar"
+sidebar.Size = UDim2.new(0, 168, 1, -68)
+sidebar.Position = UDim2.fromOffset(10, 60)
+sidebar.BackgroundColor3 = C.Panel
+sidebar.BackgroundTransparency = 0.15
+sidebar.BorderSizePixel = 0
+sidebar.ZIndex = 2
+sidebar.Parent = main
+corner(sidebar, 12)
+outline(sidebar, C.Border, 0.55)
+table.insert(Bindings.panels, sidebar)
+
+-- ============ CONTENT ============
+local content = Instance.new("Frame")
+content.Name = "Content"
+content.Size = UDim2.new(1, -188, 1, -76)
+content.Position = UDim2.fromOffset(186, 64)
+content.BackgroundTransparency = 1
+content.ZIndex = 2
+content.Parent = main
+
+-- ============ POPUP LAYER ============
+local popupLayer = Instance.new("Frame")
+popupLayer.Name = "PopupLayer"
+popupLayer.Size = UDim2.fromScale(1, 1)
+popupLayer.BackgroundTransparency = 1
+popupLayer.ZIndex = 200
+popupLayer.Parent = main
+
+local activePopup = nil
+local function closePopup()
+    if activePopup then
+        activePopup:Destroy()
+        activePopup = nil
+    end
+end
+
+-- ============ PAGES ============
+local pageNames = {"Trang chủ", "Script", "Cài đặt"}
+local pageIcons = {
+    ["Trang chủ"] = "home",
+    ["Script"] = "script",
+    ["Cài đặt"] = "settings",
+}
+local pages = {}
+local navRefs = {}
+local currentPage = "Trang chủ"
+
+-- Trang chủ
+local homePage = Instance.new("Frame")
+homePage.Name = "Trang chủ"
+homePage.Size = UDim2.fromScale(1, 1)
+homePage.BackgroundTransparency = 1
+homePage.Visible = false
+homePage.Parent = content
+pages["Trang chủ"] = homePage
+
+-- Script
+local scriptPage = Instance.new("ScrollingFrame")
+scriptPage.Name = "Script"
+scriptPage.Size = UDim2.fromScale(1, 1)
+scriptPage.BackgroundTransparency = 1
+scriptPage.BorderSizePixel = 0
+scriptPage.ScrollBarThickness = 3
+scriptPage.ScrollBarImageColor3 = C.Primary
+scriptPage.CanvasSize = UDim2.new(0, 0, 0, 0)
+scriptPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scriptPage.Visible = false
+scriptPage.Parent = content
+local spLayout = Instance.new("UIListLayout")
+spLayout.Padding = UDim.new(0, 9)
+spLayout.SortOrder = Enum.SortOrder.LayoutOrder
+spLayout.Parent = scriptPage
+local spPad = Instance.new("UIPadding")
+spPad.PaddingLeft = UDim.new(0, 6)
+spPad.PaddingRight = UDim.new(0, 10)
+spPad.PaddingTop = UDim.new(0, 6)
+spPad.PaddingBottom = UDim.new(0, 12)
+spPad.Parent = scriptPage
+pages["Script"] = scriptPage
+
+-- Cài đặt (ScrollingFrame chống đè)
+local settingsPage = Instance.new("ScrollingFrame")
+settingsPage.Name = "Cài đặt"
+settingsPage.Size = UDim2.fromScale(1, 1)
+settingsPage.BackgroundTransparency = 1
+settingsPage.BorderSizePixel = 0
+settingsPage.ScrollBarThickness = 3
+settingsPage.ScrollBarImageColor3 = C.Primary
+settingsPage.CanvasSize = UDim2.new(0, 0, 0, 0)
+settingsPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
+settingsPage.Visible = false
+settingsPage.Parent = content
+local stLayout = Instance.new("UIListLayout")
+stLayout.Padding = UDim.new(0, 10)
+stLayout.SortOrder = Enum.SortOrder.LayoutOrder
+stLayout.Parent = settingsPage
+local stPad = Instance.new("UIPadding")
+stPad.PaddingLeft = UDim.new(0, 6)
+stPad.PaddingRight = UDim.new(0, 12)
+stPad.PaddingTop = UDim.new(0, 6)
+stPad.PaddingBottom = UDim.new(0, 16)
+stPad.Parent = settingsPage
+pages["Cài đặt"] = settingsPage
+
+-- ============ SIDEBAR NAV ============
+local function setNavActive(ref, active)
+    tween(ref.btn, 0.15, {
+        BackgroundColor3 = active and C.AccentBg or C.Panel,
+        BackgroundTransparency = active and 0.05 or 1,
+    })
+    tween(ref.stroke, 0.15, {
+        Color = active and C.Primary or C.Border,
+        Transparency = active and 0.15 or 1,
+    })
+    tween(ref.label, 0.15, { TextColor3 = active and Color3.new(1,1,1) or C.SubText })
+    recolorIcon(ref.icon, active and Color3.new(1,1,1) or C.SubText)
+end
+
+for i, name in ipairs(pageNames) do
+    local yPos = (name == "Cài đặt") and 290 or (12 + (i - 1) * 46)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, -16, 0, 38)
+    b.Position = UDim2.fromOffset(8, yPos)
+    b.BackgroundColor3 = C.Panel
+    b.BackgroundTransparency = 1
+    b.Text = ""
+    b.AutoButtonColor = false
+    b.ZIndex = 3
+    b.Parent = sidebar
+    corner(b, 8)
+    local st = outline(b, C.Border, 1)
+
+    local icon = makeIcon(b, pageIcons[name], C.SubText, 16)
+    icon.Position = UDim2.new(0, 20, 0.5, 0)
+
+    local lbl = label(b, name, UDim2.new(1, -42, 1, 0), UDim2.fromOffset(36, 0), 12, C.SubText, Enum.Font.GothamMedium)
+    lbl.TextYAlignment = Enum.TextYAlignment.Center
+
+    navRefs[name] = { btn = b, icon = icon, label = lbl, stroke = st }
+
+    b.MouseButton1Click:Connect(function()
+        closePopup()
+        currentPage = name
+        for n, ref in pairs(navRefs) do setNavActive(ref, n == name) end
+        for n, p in pairs(pages) do p.Visible = n == name end
+    end)
+end
+
+-- Đường phân cách + Thẻ VIP dưới cùng sidebar
+local vipCard = Instance.new("Frame")
+vipCard.Size = UDim2.new(1, -16, 0, 54)
+vipCard.Position = UDim2.new(0, 8, 1, -62)
+vipCard.BackgroundColor3 = C.Card
+vipCard.BackgroundTransparency = 0.15
+vipCard.BorderSizePixel = 0
+vipCard.Parent = sidebar
+corner(vipCard, 10)
+outline(vipCard, C.Border, 0.5)
+table.insert(Bindings.cards, vipCard)
+
+local vipAva = Instance.new("ImageLabel")
+vipAva.BackgroundTransparency = 1
+vipAva.Image = LOGO_ID
+vipAva.ScaleType = Enum.ScaleType.Crop
+vipAva.Size = UDim2.fromOffset(34, 34)
+vipAva.Position = UDim2.fromOffset(9, 10)
+vipAva.Parent = vipCard
+corner(vipAva, 17)
+
+label(vipCard, "NamHub", UDim2.fromOffset(90, 16), UDim2.fromOffset(50, 9), 12, C.Text, Enum.Font.GothamBold)
+label(vipCard, "VIP", UDim2.fromOffset(60, 14), UDim2.fromOffset(50, 27), 10, C.Primary, Enum.Font.GothamBold, "primaryTexts")
+
+-- ============ TRANG CHỦ: BANNER NAMHUB ============
+local banner = Instance.new("Frame")
+banner.Size = UDim2.new(1, 0, 0, 230)
+banner.Position = UDim2.fromOffset(0, 0)
+banner.BackgroundColor3 = C.Card
+banner.BorderSizePixel = 0
+banner.ClipsDescendants = true
+banner.Parent = homePage
+corner(banner, 14)
+local bannerStroke = outline(banner, C.Primary, 0.25, 1.5)
+table.insert(Bindings.cards, banner)
+
+local bannerImg = Instance.new("ImageLabel")
+bannerImg.BackgroundTransparency = 1
+bannerImg.Image = LOGO_ID
+bannerImg.ScaleType = Enum.ScaleType.Crop
+bannerImg.Size = UDim2.fromScale(1, 1)
+bannerImg.Parent = banner
+
+-- Lớp phủ gradient để chữ nổi rõ
+local bannerOverlay = Instance.new("Frame")
+bannerOverlay.Size = UDim2.fromScale(1, 1)
+bannerOverlay.BackgroundColor3 = Color3.fromRGB(10, 8, 28)
+bannerOverlay.BackgroundTransparency = 0.3
+bannerOverlay.BorderSizePixel = 0
+bannerOverlay.Parent = banner
+
+local banGrad = Instance.new("UIGradient")
+banGrad.Color = ColorSequence.new(Color3.fromRGB(15, 10, 45), Color3.fromRGB(5, 6, 15))
+banGrad.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.15),
+    NumberSequenceKeypoint.new(0.55, 0.65),
+    NumberSequenceKeypoint.new(1, 0.2),
+})
+banGrad.Parent = bannerOverlay
+
+-- Nút mũi tên < >
+local function bannerArrow(txt, xPos)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(30, 30)
+    b.AnchorPoint = Vector2.new(0.5, 0.5)
+    b.Position = UDim2.new(xPos, 0, 0.5, 0)
+    b.BackgroundColor3 = Color3.fromRGB(10, 10, 20)
+    b.BackgroundTransparency = 0.35
+    b.Text = txt
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 14
+    b.AutoButtonColor = false
+    b.ZIndex = 5
+    b.Parent = banner
+    corner(b, 15)
+    outline(b, C.Primary, 0.5)
+    return b
+end
+bannerArrow("<", 0.04)
+bannerArrow(">", 0.96)
+
+-- Chữ trên banner
+local heroTitle = label(banner, "NAMHUB", UDim2.fromOffset(220, 36), UDim2.fromScale(0.38, 0.14), 24, C.Text, Enum.Font.GothamBlack)
+local heroGrad = Instance.new("UIGradient")
+heroGrad.Color = ColorSequence.new(Color3.new(1,1,1), C.Primary)
+heroGrad.Parent = heroTitle
+
+label(banner, "SCRIPT HUB FOR ROBLOX", UDim2.fromOffset(260, 22), UDim2.fromScale(0.38, 0.42), 14, C.Text, Enum.Font.GothamBold)
+
+local pill = Instance.new("Frame")
+pill.Size = UDim2.fromOffset(170, 28)
+pill.Position = UDim2.fromScale(0.43, 0.68)
+pill.BackgroundColor3 = C.AccentBg
+pill.BorderSizePixel = 0
+pill.ZIndex = 4
+pill.Parent = banner
+corner(pill, 14)
+outline(pill, C.Primary, 0.2)
+
+local pillTxt = label(pill, "Play • Exploit • Enjoy", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 10, Color3.new(1,1,1), Enum.Font.GothamBold)
+pillTxt.TextXAlignment = Enum.TextXAlignment.Center
+
+-- Dots dưới banner
+local dotsHolder = Instance.new("Frame")
+dotsHolder.Size = UDim2.fromOffset(46, 10)
+dotsHolder.AnchorPoint = Vector2.new(0.5, 1)
+dotsHolder.Position = UDim2.new(0.5, 0, 1, -8)
+dotsHolder.BackgroundTransparency = 1
+dotsHolder.ZIndex = 5
+dotsHolder.Parent = banner
+
+for i = 1, 3 do
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.fromOffset(i == 1 and 16 or 6, 5)
+    dot.Position = UDim2.fromOffset((i - 1) * 16, 2)
+    dot.BackgroundColor3 = i == 1 and C.Primary or C.SubText
+    dot.BackgroundTransparency = i == 1 and 0 or 0.5
+    dot.BorderSizePixel = 0
+    dot.Parent = dotsHolder
+    corner(dot, 3)
+end
+
+-- ============ FOOTER DISCORD / YOUTUBE (GÓC DƯỚI PHẢI) ============
+local footer = Instance.new("Frame")
+footer.Size = UDim2.fromOffset(190, 36)
+footer.Position = UDim2.new(1, -202, 1, -46)
+footer.BackgroundColor3 = C.Card
+footer.BackgroundTransparency = 0.2
+footer.BorderSizePixel = 0
+footer.ZIndex = 3
+footer.Parent = main
+corner(footer, 9)
+outline(footer, C.Border, 0.5)
+table.insert(Bindings.cards, footer)
+
+local discIcon = Instance.new("Frame")
+discIcon.Size = UDim2.fromOffset(16, 16)
+discIcon.Position = UDim2.fromOffset(10, 10)
+discIcon.BackgroundTransparency = 1
+discIcon.Parent = footer
+makeIcon(discIcon, "discord", C.Primary, 14)
+
+label(footer, "Tham gia Discord", UDim2.fromOffset(110, 16), UDim2.fromOffset(30, 10), 10, C.Text, Enum.Font.GothamMedium)
+
+local sep = Instance.new("Frame")
+sep.Size = UDim2.fromOffset(1, 16)
+sep.Position = UDim2.new(1, -36, 0, 10)
+sep.BackgroundColor3 = C.Border
+sep.BorderSizePixel = 0
+sep.Parent = footer
+
+local ytIcon = Instance.new("Frame")
+ytIcon.Size = UDim2.fromOffset(16, 16)
+ytIcon.Position = UDim2.new(1, -26, 0, 10)
+ytIcon.BackgroundTransparency = 1
+ytIcon.Parent = footer
+makeIcon(ytIcon, "youtube", C.Danger, 14)
+
+-- ============ CARD & TOGGLE HELPERS ============
+local function makeCard(parent, titleText, descText, order, height)
+    local f = Instance.new("Frame")
+    f.Size = UDim2.new(1, 0, 0, height or 74)
+    f.BackgroundColor3 = C.Card
+    f.BackgroundTransparency = 0.1
+    f.BorderSizePixel = 0
+    f.LayoutOrder = order or 1
+    f.Parent = parent
+    corner(f, 10)
+    local st = outline(f, C.Border, 0.45)
+    table.insert(Bindings.cards, f)
+
+    -- Vùng chữ cố định, chừa 190px bên phải cho control để không bao giờ đè
+    local titleLbl = label(f, titleText, UDim2.new(1, -190, 0, 20), UDim2.fromOffset(14, 12), 13, C.Text, Enum.Font.GothamBold)
+    local descLbl = label(f, descText, UDim2.new(1, -190, 0, 32), UDim2.fromOffset(14, 34), 10, C.SubText, Enum.Font.Gotham, "subTexts")
+    descLbl.TextWrapped = true
+    descLbl.TextYAlignment = Enum.TextYAlignment.Top
+
+    return f, titleLbl, descLbl
+end
+
+local function attachIcon(card, kind)
+    local ib = Instance.new("Frame")
+    ib.Size = UDim2.fromOffset(36, 36)
+    ib.Position = UDim2.fromOffset(12, 19)
+    ib.BackgroundColor3 = C.Panel
+    ib.BackgroundTransparency = 0.2
+    ib.BorderSizePixel = 0
+    ib.Parent = card
+    corner(ib, 9)
+    outline(ib, C.Primary, 0.5)
+    makeIcon(ib, kind, C.Primary, 18)
+    for _, d in ipairs(card:GetChildren()) do
+        if d:IsA("TextLabel") then
+            d.Position = UDim2.fromOffset(58, d.Position.Y.Offset)
+            d.Size = UDim2.new(1, -244, d.Size.Y.Scale, d.Size.Y.Offset)
+        end
+    end
+end
+
+local function makeToggle(parent, titleText, descText, default, order, callback)
+    local f = makeCard(parent, titleText, descText, order, 74)
+    local on = default
+    local bg = Instance.new("Frame")
+    bg.Size = UDim2.fromOffset(44, 24)
+    bg.AnchorPoint = Vector2.new(1, 0.5)
+    bg.Position = UDim2.new(1, -14, 0.5, 0)
+    bg.BackgroundColor3 = on and C.Primary or C.Panel
+    bg.BorderSizePixel = 0
+    bg.Parent = f
+    corner(bg, 12)
+    outline(bg, C.Border, 0.4)
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.fromOffset(18, 18)
+    knob.Position = on and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3)
+    knob.BackgroundColor3 = Color3.new(1, 1, 1)
+    knob.BorderSizePixel = 0
+    knob.Parent = bg
+    corner(knob, 9)
+
+    local hit = Instance.new("TextButton")
+    hit.Size = UDim2.fromScale(1, 1)
+    hit.BackgroundTransparency = 1
+    hit.Text = ""
+    hit.Parent = bg
+
+    local function set(v)
+        on = v
+        tween(bg, 0.16, { BackgroundColor3 = on and C.Primary or C.Panel })
+        tween(knob, 0.16, {
+            Position = on and UDim2.new(1, -21, 0.5, -9) or UDim2.fromOffset(3, 3),
+        })
+        if callback then callback(on) end
+    end
+
+    hit.MouseButton1Click:Connect(function() set(not on) end)
+
+    local ref = { Set = set, Get = function() return on end, Bg = bg, Knob = knob }
+    table.insert(Bindings.toggles, ref)
+    return ref
+end
+
+-- ============ POPUP MENU ============
+local function openPopup(anchorObj, width, height, builder)
+    closePopup()
+    local pop = Instance.new("Frame")
+    pop.Size = UDim2.fromOffset(width, height)
+    pop.BackgroundColor3 = C.Panel
+    pop.BorderSizePixel = 0
+    pop.ZIndex = 201
+    pop.Parent = popupLayer
+    corner(pop, 10)
+    outline(pop, C.Primary, 0.2, 1.5)
+    table.insert(Bindings.panels, pop)
+
+    local mainAbs = main.AbsolutePosition
+    local ancAbs = anchorObj.AbsolutePosition
+    local ancSize = anchorObj.AbsoluteSize
+
+    local relX = (ancAbs.X - mainAbs.X) / scale.Scale
+    local relY = (ancAbs.Y - mainAbs.Y) / scale.Scale + (ancSize.Y / scale.Scale) + 6
+
+    local x = relX + (ancSize.X / scale.Scale) - width
+    x = math.clamp(x, 10, BASE_W - width - 10)
+    if relY + height > BASE_H - 10 then
+        relY = relY - (ancSize.Y / scale.Scale) - height - 12
+    end
+
+    pop.Position = UDim2.fromOffset(x, relY)
+    builder(pop)
+    activePopup = pop
+    return pop
+end
+
+main.InputBegan:Connect(function(input)
+    if activePopup and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+        local pos = input.Position
+        local pAbs = activePopup.AbsolutePosition
+        local pSize = activePopup.AbsoluteSize
+        if not (pos.X >= pAbs.X and pos.X <= pAbs.X + pSize.X and pos.Y >= pAbs.Y and pos.Y <= pAbs.Y + pSize.Y) then
+            closePopup()
+        end
+    end
+end)
+
+-- ============ ÁP DỤNG MÀU ============
+local function applyAllColors()
+    main.BackgroundColor3 = C.Bg
+    mainGrad.Color = ColorSequence.new(Color3.fromRGB(20, 22, 50), Color3.fromRGB(9, 10, 24))
+
+    mainStroke.Color = C.Primary
+    mainStroke.Transparency = Settings.Glow and 0.2 or 0.85
+    mainStroke.Thickness = Settings.Glow and 2 or 1
+
+    for _, p in ipairs(Bindings.panels) do
+        p.BackgroundColor3 = C.Panel
+    end
+    for _, c in ipairs(Bindings.cards) do
+        c.BackgroundColor3 = C.Card
+    end
+    for _, item in ipairs(Bindings.accentBtns) do
+        item.btn.BackgroundColor3 = C.AccentBg
+        item.stroke.Color = C.Primary
+    end
+    for _, lbl in ipairs(Bindings.primaryTexts) do
+        lbl.TextColor3 = C.Primary
+    end
+    for _, lbl in ipairs(Bindings.subTexts) do
+        lbl.TextColor3 = C.SubText
+    end
+    for _, t in ipairs(Bindings.toggles) do
+        t.Bg.BackgroundColor3 = t.Get() and C.Primary or C.Panel
+    end
+
+    topLogoBox.BackgroundColor3 = C.AccentBg
+    topLogoStroke.Color = C.Primary
+    brandGrad.Color = ColorSequence.new(Color3.new(1,1,1), C.Primary)
+    heroGrad.Color = ColorSequence.new(Color3.new(1,1,1), C.Primary)
+    bannerStroke.Color = C.Primary
+    islandPulse.BackgroundColor3 = C.Primary
+
+    for n, ref in pairs(navRefs) do
+        setNavActive(ref, n == currentPage)
+    end
+end
+
+local function applyTheme(themeName)
+    local th = Themes[themeName]
+    if not th then return end
+    for k, v in pairs(th) do C[k] = v end
+    Settings.Theme = themeName
+    Settings.PrimaryAccent = C.Primary
+    Settings.SecondaryAccent = C.Secondary
+    applyAllColors()
+end
+
+-- ============ TRANG SCRIPT ============
+local scriptData = {
+    {name = "Blox Fruits", desc = "Auto Farm, Sea Beast, Raid"},
+    {name = "Universal Script", desc = "Tổng hợp script phổ biến"},
+    {name = "Blade Ball", desc = "Auto Parry, Auto Dodge"},
+    {name = "Fisch", desc = "Auto Fishing, Auto Sell"},
+    {name = "Arsenal", desc = "Aimbot, ESP, No Recoil"},
+    {name = "Pet Simulator 99", desc = "Auto Hatch, Auto Farm"},
+}
+
+local scriptCards = {}
+for i, data in ipairs(scriptData) do
+    local f = makeCard(scriptPage, data.name, data.desc, i, 72)
+    local runBtn = button(f, "Chạy ▶", UDim2.fromOffset(86, 30), UDim2.new(1, -100, 0.5, -15), true)
+    runBtn.TextColor3 = Color3.new(1,1,1)
+    runBtn.Font = Enum.Font.GothamBold
+    runBtn.MouseButton1Click:Connect(function()
+        runBtn.Text = "Đã chạy!"
+        task.delay(1.2, function()
+            if runBtn.Parent then runBtn.Text = "Chạy ▶" end
+        end)
+        print("[NamHub] Run:", data.name)
+    end)
+    table.insert(scriptCards, { card = f, name = data.name })
+end
+
+searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+    local q = string.lower(searchBox.Text)
+    for _, item in ipairs(scriptCards) do
+        local match = (q == "") or (string.find(string.lower(item.name), q, 1, true) ~= nil)
+        item.card.Visible = match
+    end
+end)
+
+-- ============ TRANG CÀI ĐẶT ============
+local setTitle = label(settingsPage, "Cài đặt giao diện & Màu sắc", UDim2.new(1, 0, 0, 26), UDim2.fromOffset(4, 0), 15, C.Text, Enum.Font.GothamBold)
+setTitle.LayoutOrder = 1
+
+-- 1. Theme
+local themeCard = makeCard(settingsPage, "Bảng màu (Theme)", "Chọn bộ màu tổng thể cho giao diện.", 2, 74)
+attachIcon(themeCard, "palette")
+local themeBtn = button(themeCard, "NamHub  ▾", UDim2.fromOffset(112, 32), UDim2.new(1, -126, 0.5, -16))
+themeBtn.AnchorPoint = Vector2.new(1, 0.5)
+themeBtn.Position = UDim2.new(1, -14, 0.5, 0)
+
+themeBtn.MouseButton1Click:Connect(function()
+    if activePopup and activePopup.Name == "ThemePop" then closePopup(); return end
+    openPopup(themeBtn, 136, 180, function(pop)
+        pop.Name = "ThemePop"
+        local list = Instance.new("UIListLayout")
+        list.Padding = UDim.new(0, 4)
+        list.Parent = pop
+        local pad = Instance.new("UIPadding")
+        pad.PaddingTop = UDim.new(0, 6)
+        pad.PaddingLeft = UDim.new(0, 6)
+        pad.PaddingRight = UDim.new(0, 6)
+        pad.Parent = pop
+        for name in pairs(Themes) do
+            local b = button(pop, name, UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 0))
+            b.TextXAlignment = Enum.TextXAlignment.Left
+            b.MouseButton1Click:Connect(function()
+                applyTheme(name)
+                themeBtn.Text = name .. "  ▾"
+                primarySwatch.BackgroundColor3 = C.Primary
+                secondarySwatch.BackgroundColor3 = C.Secondary
+                closePopup()
+            end)
+        end
+    end)
+end)
+
+-- 2. Primary Accent
+local primaryCard = makeCard(settingsPage, "Màu nhấn chính (Primary)", "Đổi màu viền, nút, icon và điểm nhấn.", 3, 74)
+attachIcon(primaryCard, "droplet")
+local primarySwatch = Instance.new("TextButton")
+primarySwatch.Size = UDim2.fromOffset(32, 32)
+primarySwatch.AnchorPoint = Vector2.new(1, 0.5)
+primarySwatch.Position = UDim2.new(1, -14, 0.5, 0)
+primarySwatch.BackgroundColor3 = C.Primary
+primarySwatch.Text = ""
+primarySwatch.AutoButtonColor = false
+primarySwatch.Parent = primaryCard
+corner(primarySwatch, 8)
+outline(primarySwatch, Color3.new(1, 1, 1), 0.4)
+
+local presets = {
+    Color3.fromRGB(138, 92, 255),
+    Color3.fromRGB(56, 190, 255),
+    Color3.fromRGB(90, 255, 200),
+    Color3.fromRGB(255, 130, 160),
+    Color3.fromRGB(255, 190, 90),
+    Color3.fromRGB(120, 255, 130),
+}
+
+primarySwatch.MouseButton1Click:Connect(function()
+    if activePopup and activePopup.Name == "PrimaryPop" then closePopup(); return end
+    openPopup(primarySwatch, 156, 68, function(pop)
+        pop.Name = "PrimaryPop"
+        local grid = Instance.new("UIGridLayout")
+        grid.CellSize = UDim2.fromOffset(28, 24)
+        grid.CellPadding = UDim2.fromOffset(6, 6)
+        grid.Parent = pop
+        local pad = Instance.new("UIPadding")
+        pad.PaddingTop = UDim.new(0, 7)
+        pad.PaddingLeft = UDim.new(0, 7)
+        pad.Parent = pop
+        for _, col in ipairs(presets) do
+            local sw = Instance.new("TextButton")
+            sw.BackgroundColor3 = col
+            sw.Text = ""
+            sw.AutoButtonColor = false
+            sw.Parent = pop
+            corner(sw, 5)
+            sw.MouseButton1Click:Connect(function()
+                C.Primary = col
+                C.AccentBg = Color3.new(
+                    math.clamp(col.R * 0.72, 0, 1),
+                    math.clamp(col.G * 0.72, 0, 1),
+                    math.clamp(col.B * 0.85, 0, 1)
+                )
+                primarySwatch.BackgroundColor3 = col
+                closePopup()
+                applyAllColors()
+            end)
+        end
+    end)
+end)
+
+-- 3. Secondary Accent
+local secondaryCard = makeCard(settingsPage, "Màu nhấn phụ (Secondary)", "Màu gradient đồng hành cùng màu chính.", 4, 74)
+attachIcon(secondaryCard, "sparkle")
+local secondarySwatch = Instance.new("TextButton")
+secondarySwatch.Size = UDim2.fromOffset(32, 32)
+secondarySwatch.AnchorPoint = Vector2.new(1, 0.5)
+secondarySwatch.Position = UDim2.new(1, -14, 0.5, 0)
+secondarySwatch.BackgroundColor3 = C.Secondary
+secondarySwatch.Text = ""
+secondarySwatch.AutoButtonColor = false
+secondarySwatch.Parent = secondaryCard
+corner(secondarySwatch, 8)
+outline(secondarySwatch, Color3.new(1, 1, 1), 0.4)
+
+secondarySwatch.MouseButton1Click:Connect(function()
+    if activePopup and activePopup.Name == "SecondaryPop" then closePopup(); return end
+    openPopup(secondarySwatch, 156, 68, function(pop)
+        pop.Name = "SecondaryPop"
+        local grid = Instance.new("UIGridLayout")
+        grid.CellSize = UDim2.fromOffset(28, 24)
+        grid.CellPadding = UDim2.fromOffset(6, 6)
+        grid.Parent = pop
+        local pad = Instance.new("UIPadding")
+        pad.PaddingTop = UDim.new(0, 7)
+        pad.PaddingLeft = UDim.new(0, 7)
+        pad.Parent = pop
+        for _, col in ipairs(presets) do
+            local sw = Instance.new("TextButton")
+            sw.BackgroundColor3 = col
+            sw.Text = ""
+            sw.AutoButtonColor = false
+            sw.Parent = pop
+            corner(sw, 5)
+            sw.MouseButton1Click:Connect(function()
+                C.Secondary = col
+                secondarySwatch.BackgroundColor3 = col
+                closePopup()
+                applyAllColors()
+            end)
+        end
+    end)
+end)
+
+-- 4. Toggles
+makeToggle(settingsPage, "Dual-Tone Gradients", "Bật/tắt gradient pha màu Primary & Secondary.", true, 5, function(v)
+    Settings.DualTone = v
+    applyAllColors()
+end)
+
+makeToggle(settingsPage, "Neon Glow Border", "Bật/tắt viền phát sáng quanh cửa sổ.", true, 6, function(v)
+    Settings.Glow = v
+    applyAllColors()
+end)
+
+makeToggle(settingsPage, "UI Animations", "Bật/tắt chuyển động mượt.", true, 7, function(v)
+    Settings.Animations = v
+end)
+
+-- 5. Reset
+local resetCard = makeCard(settingsPage, "Khôi phục mặc định", "Đưa toàn bộ màu sắc và cài đặt về ban đầu.", 8, 74)
+attachIcon(resetCard, "settings")
+local resetBtn = button(resetCard, "Reset", UDim2.fromOffset(86, 32), UDim2.new(1, -100, 0.5, -16), true)
+resetBtn.AnchorPoint = Vector2.new(1, 0.5)
+resetBtn.Position = UDim2.new(1, -14, 0.5, 0)
+resetBtn.TextColor3 = Color3.new(1,1,1)
+resetBtn.Font = Enum.Font.GothamBold
+resetBtn.MouseButton1Click:Connect(function()
+    applyTheme("NamHub")
+    themeBtn.Text = "NamHub  ▾"
+    primarySwatch.BackgroundColor3 = C.Primary
+    secondarySwatch.BackgroundColor3 = C.Secondary
+end)
+
+-- ============ KHỞI TẠO ============
+currentPage = "Trang chủ"
+for n, ref in pairs(navRefs) do
+    setNavActive(ref, n == "Trang chủ")
+end
+for n, p in pairs(pages) do
+    p.Visible = (n == "Trang chủ")
+end
+
+applyAllColors()
+
+print("[NamHub] v6 Clean loaded — đã sẵn sàng.")
