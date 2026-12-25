@@ -1,5 +1,5 @@
--- language: Lua (Luau), file: ChanHub.lua
--- Liquid Glass UI · Blox Fruits · 9 tab: Combat/Player/Farm/Teleport/Visuals/Misc/Profile/Stats/Presets
+-- language: Lua (Luau), file: ChanHub_Noel.lua
+-- Liquid Glass · Blox Fruits · 11 tab · Song ngữ VI/EN · Notification 240×52
 
 local Players = game:GetService('Players')
 local Run     = game:GetService('RunService')
@@ -26,7 +26,7 @@ local function wipe_old()
     local lp = Players.LocalPlayer
     for _, host in ipairs({ parent, lp and lp:FindFirstChild('PlayerGui') }) do
         if host then
-            for _, name in ipairs({ 'ChanHub', 'KhanhlyBF' }) do
+            for _, name in ipairs({ 'ChanHub', 'KhanhlyBF', 'KhanhlyLiquidGlass' }) do
                 local o = host:FindFirstChild(name)
                 if o then o:Destroy() end
             end
@@ -57,14 +57,18 @@ local function frame(p, x, y, w, h, c, a, r)
     if r then round(o, r) end
     return o
 end
+
+local tr_labels = {}
 local function text(p, s, x, y, w, h, size, color, bold)
-    return new('TextLabel', {
+    local o = new('TextLabel', {
         Position = pos(x, y), Size = pos(w, h), BackgroundTransparency = 1,
         Text = s, TextColor3 = color or white, TextSize = size,
         Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
     }, p)
+    table.insert(tr_labels, { label = o, key = s })
+    return o
 end
 
 local icons = {
@@ -80,6 +84,138 @@ local function icon(p, n, x, y, s, color)
         Image = 'rbxassetid://' .. icons[n], ImageColor3 = color or white,
         ScaleType = Enum.ScaleType.Fit,
     }, p)
+end
+
+local LOC = {
+    ['LIQUID GLASS EDITION'] = { vi = 'BẢN LIQUID GLASS' },
+    ['ONLINE'] = { vi = 'TRỰC TUYẾN' },
+    ['Combat'] = { vi = 'Chiến Đấu' },
+    ['Player'] = { vi = 'Người Chơi' },
+    ['Farm'] = { vi = 'Cày Cuốc' },
+    ['Teleport'] = { vi = 'Dịch Chuyển' },
+    ['Visuals'] = { vi = 'Hiển Thị' },
+    ['Misc'] = { vi = 'Khác' },
+    ['Profile'] = { vi = 'Hồ Sơ' },
+    ['Stats'] = { vi = 'Thống Kê' },
+    ['Presets'] = { vi = 'Cài Sẵn' },
+    ['Noel'] = { vi = 'Giáng Sinh' },
+    ['Quà Tặng'] = { vi = 'Quà Tặng' },
+    ['Aimbot'] = { vi = 'Ngắm Tự Động' },
+    ['FOV Radius'] = { vi = 'Bán Kính FOV' },
+    ['Smoothing'] = { vi = 'Độ Mượt' },
+    ['Hitbox Priority'] = { vi = 'Ưu Tiên Hitbox' },
+    ['Auto Ability'] = { vi = 'Tự Kỹ Năng' },
+    ['God Mode'] = { vi = 'Bất Tử' },
+    ['Walk Speed'] = { vi = 'Tốc Độ Chạy' },
+    ['Jump Power'] = { vi = 'Lực Nhảy' },
+    ['Anti Ragdoll'] = { vi = 'Chống Ngã' },
+    ['Auto Heal'] = { vi = 'Tự Hồi Máu' },
+    ['Auto Farm'] = { vi = 'Tự Cày' },
+    ['Farm Radius'] = { vi = 'Bán Kính Cày' },
+    ['Auto Collect'] = { vi = 'Tự Thu Thập' },
+    ['Auto Sell'] = { vi = 'Tự Bán' },
+    ['Teleport to Cursor'] = { vi = 'Dịch Chuyển Tới Con Trỏ' },
+    ['Jump Radius'] = { vi = 'Bán Kính Nhảy' },
+    ['Save Location'] = { vi = 'Lưu Vị Trí' },
+    ['Teleport Island'] = { vi = 'Dịch Chuyển Đảo' },
+    ['ESP Distance'] = { vi = 'Khoảng Cách ESP' },
+    ['Tracers'] = { vi = 'Đường Chỉ' },
+    ['Name Tags'] = { vi = 'Tên Hiển Thị' },
+    ['Team Check'] = { vi = 'Kiểm Tra Đồng Đội' },
+    ['Anti AFK'] = { vi = 'Chống AFK' },
+    ['FPS Booster'] = { vi = 'Tăng FPS' },
+    ['Server Hop'] = { vi = 'Đổi Server' },
+    ['Hide UI'] = { vi = 'Ẩn Giao Diện' },
+    ['AIM'] = { vi = 'NGẮM' },
+    ['COOLDOWN'] = { vi = 'HỒI CHIÊU' },
+    ['BODY'] = { vi = 'CƠ THỂ' },
+    ['RECOVERY'] = { vi = 'HỒI PHỤC' },
+    ['LOOT'] = { vi = 'CHIẾN LỢI' },
+    ['MOVEMENT'] = { vi = 'DI CHUYỂN' },
+    ['OVERLAY'] = { vi = 'LỚP PHỦ' },
+    ['SYSTEM'] = { vi = 'HỆ THỐNG' },
+    ['Level'] = { vi = 'Cấp Độ' },
+    ['Playtime'] = { vi = 'Giờ Chơi' },
+    ['Bounty'] = { vi = 'Truy Nã' },
+    ['Member since'] = { vi = 'Thành Viên Từ' },
+    ['January 2024'] = { vi = 'Tháng 1 2024' },
+    ['KILLS'] = { vi = 'HẠ GỤC' },
+    ['DEATHS'] = { vi = 'TỬ VONG' },
+    ['WINS'] = { vi = 'THẮNG' },
+    ['STREAK'] = { vi = 'CHUỖI THẮNG' },
+    ['Rage Mode'] = { vi = 'Chế Độ Cuồng Nộ' },
+    ['Stealth'] = { vi = 'Tàng Hình' },
+    ['Balanced'] = { vi = 'Cân Bằng' },
+    ['LOAD'] = { vi = 'NẠP' },
+    ['Maximum aggression'] = { vi = 'Tấn công tối đa' },
+    ['Low profile, low noise'] = { vi = 'Ẩn mình, ít tiếng động' },
+    ['Everything in moderation'] = { vi = 'Vừa phải mọi thứ' },
+    ['Smooth target lock, FOV clamped'] = { vi = 'Khóa mục tiêu mượt, FOV giới hạn' },
+    ['Degrees from crosshair'] = { vi = 'Độ từ tâm ngắm' },
+    ['Camera lerp factor'] = { vi = 'Hệ số nội suy camera' },
+    ['Target selection'] = { vi = 'Chọn mục tiêu' },
+    ['Cast on key press'] = { vi = 'Kích hoạt khi nhấn phím' },
+    ['Ignore incoming damage'] = { vi = 'Bỏ qua sát thương' },
+    ['Studs per second'] = { vi = 'Stud mỗi giây' },
+    ['Jump force'] = { vi = 'Lực nhảy' },
+    ['Reset physics state'] = { vi = 'Đặt lại vật lý' },
+    ['Regen below threshold'] = { vi = 'Hồi máu dưới ngưỡng' },
+    ['Clear nearby enemies'] = { vi = 'Dọn quái gần đó' },
+    ['Search range'] = { vi = 'Phạm vi tìm kiếm' },
+    ['Pick up drops'] = { vi = 'Nhặt đồ rơi' },
+    ['Sell interval'] = { vi = 'Chu kỳ bán' },
+    ['Jump to aim point'] = { vi = 'Nhảy tới điểm ngắm' },
+    ['Max distance'] = { vi = 'Khoảng cách tối đa' },
+    ['Store current position'] = { vi = 'Lưu vị trí hiện tại' },
+    ['Destination'] = { vi = 'Điểm đến' },
+    ['Highlight nearby players'] = { vi = 'Đánh dấu người chơi gần' },
+    ['Render cutoff'] = { vi = 'Giới hạn hiển thị' },
+    ['Line from origin'] = { vi = 'Đường từ gốc' },
+    ['Show player names'] = { vi = 'Hiện tên người chơi' },
+    ['Skip allies'] = { vi = 'Bỏ qua đồng đội' },
+    ['Keep session alive'] = { vi = 'Giữ phiên hoạt động' },
+    ['Trim effects'] = { vi = 'Cắt hiệu ứng' },
+    ['Region'] = { vi = 'Khu vực' },
+    ['Toggle with keybind'] = { vi = 'Bật/tắt bằng phím' },
+    ['Head'] = { vi = 'Đầu' },
+    ['Random'] = { vi = 'Ngẫu Nhiên' },
+    ['Every 60s'] = { vi = 'Mỗi 60 giây' },
+    ['Slot 1'] = { vi = 'Ô 1' },
+    ['DAYS'] = { vi = 'NGÀY' },
+    ['HOURS'] = { vi = 'GIỜ' },
+    ['MINS'] = { vi = 'PHÚT' },
+    ['SECS'] = { vi = 'GIÂY' },
+    ['Snowfall'] = { vi = 'Tuyết Rơi' },
+    ['Ambient snow on the overlay'] = { vi = 'Tuyết nền trên giao diện' },
+    ['Music'] = { vi = 'Nhạc' },
+    ['Silent night loop'] = { vi = 'Nhạc đêm yên bình' },
+    ['Until Christmas'] = { vi = 'Đến Giáng Sinh' },
+    ['Christmas Special'] = { vi = 'Đặc Biệt Giáng Sinh' },
+    ['Wish you a Merry Christmas'] = { vi = 'Chúc Mừng Giáng Sinh' },
+    ['Santa'] = { vi = 'Ông Già Noel' },
+    ['Snowman'] = { vi = 'Người Tuyết' },
+    ['Reindeer'] = { vi = 'Tuần Lộc' },
+    ['A generous visitor'] = { vi = 'Vị khách hào phóng' },
+    ['Cold but friendly'] = { vi = 'Lạnh mà thân thiện' },
+    ['Fast delivery'] = { vi = 'Giao hàng nhanh' },
+    ['Christmas Gift'] = { vi = 'Quà Giáng Sinh' },
+    ['Open'] = { vi = 'Mở' },
+    ['Opened'] = { vi = 'Đã Mở' },
+}
+
+local current_lang = 'vi'
+local langBtn
+
+local function apply_language()
+    for _, entry in ipairs(tr_labels) do
+        local map = LOC[entry.key]
+        if map then
+            entry.label.Text = map[current_lang] or entry.key
+        end
+    end
+    if langBtn then
+        langBtn.Text = current_lang == 'vi' and 'VI' or 'EN'
+    end
 end
 
 local connections = {}
@@ -190,8 +326,7 @@ local mascot = new('ImageLabel', {
     ScaleType = Enum.ScaleType.Stretch, ZIndex = 1,
 }, motion)
 local function validAsset(s) return type(s) == 'string' and s:match('^rbxassetid://%d+$') ~= nil end
-local sprite = validAsset(CFG.MascotAsset)
-if sprite then
+if validAsset(CFG.MascotAsset) then
     mascot.ImageRectSize = Vector2.new(192, 214)
 else
     mascot.Image = 'rbxthumb://type=AvatarBust&id=' .. player.UserId .. '&w=150&h=150'
@@ -207,6 +342,29 @@ text(win, 'LIQUID GLASS EDITION', 24, 37, 260, 16, 10, muted, false)
 local status = frame(win, 250, 14, 100, 25, C(91, 190, 165), .81, 13)
 frame(status, 9, 9, 7, 7, C(113, 242, 178), 0, 4)
 text(status, 'ONLINE', 22, 0, 74, 25, 10, white, true)
+
+langBtn = new('TextButton', {
+    Position = pos(380, 13), Size = pos(60, 34),
+    BackgroundColor3 = C(99, 123, 155), BackgroundTransparency = .73,
+    Text = 'VI', TextColor3 = white, TextSize = 12,
+    Font = Enum.Font.GothamBold, AutoButtonColor = false,
+}, win)
+round(langBtn, 11)
+local langPress = spring(1, .72, 30)
+table.insert(anims, { update = function(dt)
+    langBtn.Size = UDim2.fromOffset(60 * step(langPress, dt), 34 * step(langPress, dt))
+end })
+on(langBtn.InputBegan, function(i)
+    if i.UserInputType == Enum.UserInputType.Touch
+    or i.UserInputType == Enum.UserInputType.MouseButton1 then langPress.t = .94 end
+end)
+on(langBtn.InputEnded, function() langPress.t = 1 end)
+on(langBtn.MouseLeave, function() langPress.t = 1 end)
+on(langBtn.Activated, function()
+    langPress.t = 1
+    current_lang = current_lang == 'vi' and 'en' or 'vi'
+    apply_language()
+end)
 
 local notify
 local visible = true
@@ -279,6 +437,8 @@ local TABS = {
     { name = 'Profile',  icon = 'dashboard' },
     { name = 'Stats',    icon = 'activity' },
     { name = 'Presets',  icon = 'sparkles' },
+    { name = 'Noel',     icon = 'bell' },
+    { name = 'Quà Tặng', icon = 'image' },
 }
 
 local pages = {}
@@ -369,6 +529,7 @@ local function build_toggle(page, def, order)
     on(track.Activated, function()
         state = not state
         sp.t = state and 1 or 0
+        if def.cb then def.cb(state) end
     end)
 
     table.insert(anims, { update = function(dt)
@@ -458,7 +619,62 @@ local function build_button(page, def, order)
     return card
 end
 
--- special pages ---------------------------------------------------------
+-- snow ------------------------------------------------------------------
+local snowEnabled = false
+local snowRoot = new('Frame', {
+    Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4,
+}, root)
+local snowflakes = {}
+
+local function ensure_snow()
+    if #snowflakes > 0 then return end
+    local vp = root.AbsoluteSize
+    for i = 1, 44 do
+        local flake = new('Frame', {
+            BackgroundColor3 = white, BackgroundTransparency = .35,
+            Size = UDim2.fromOffset(4, 4), BorderSizePixel = 0,
+            Position = pos(math.random() * vp.X, math.random() * vp.Y),
+            ZIndex = 4, Visible = false,
+        }, snowRoot)
+        round(flake, 2)
+        table.insert(snowflakes, {
+            o = flake,
+            x = math.random() * vp.X,
+            y = math.random(-vp.Y, 0),
+            size = math.random(3, 8),
+            speed = math.random(40, 120),
+            drift = math.random(-15, 15),
+            phase = math.random() * math.pi * 2,
+        })
+    end
+end
+
+local function set_snow(v)
+    snowEnabled = v
+    if v then
+        ensure_snow()
+        for _, f in ipairs(snowflakes) do f.o.Visible = true end
+    else
+        for _, f in ipairs(snowflakes) do f.o.Visible = false end
+    end
+end
+
+-- christmas countdown ---------------------------------------------------
+local function christmas_countdown()
+    local now = os.time()
+    local year = tonumber(os.date('%Y')) or 2024
+    local target = os.time({ year = year, month = 12, day = 25, hour = 0, min = 0, sec = 0 })
+    if target <= now then
+        target = os.time({ year = year + 1, month = 12, day = 25, hour = 0, min = 0, sec = 0 })
+    end
+    local diff = math.max(0, target - now)
+    return
+        math.floor(diff / 86400),
+        math.floor((diff % 86400) / 3600),
+        math.floor((diff % 3600) / 60),
+        diff % 60
+end
+
 local SPECIAL_PAGES = {}
 
 SPECIAL_PAGES.Profile = function(page)
@@ -526,7 +742,12 @@ SPECIAL_PAGES.Stats = function(page)
         local card = glass(grid, x, y, 200, 100, 14, .65, false)
         icon(card, iconName, 14, 14, 22, col)
         text(card, label, 44, 14, 140, 22, 11, muted, true)
-        text(card, value, 14, 46, 180, 44, 32, white, true)
+        new('TextLabel', {
+            Size = pos(180, 44), Position = pos(14, 46),
+            BackgroundTransparency = 1, Text = value,
+            TextColor3 = white, TextSize = 32, Font = Enum.Font.GothamBold,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        }, card)
         local trend = frame(card, 14, 92, 40, 4, col, .35, 2)
         frame(trend, 0, 0, 28, 4, col, 0, 2)
     end
@@ -549,22 +770,132 @@ SPECIAL_PAGES.Presets = function(page)
         text(card, desc, 68, 38, 220, 18, 11, muted)
 
         local badgeBg = frame(card, CARD_W - 12 - 72, 12, 72, 22, col, .35, 11)
-        new('TextLabel', {
+        local badgeLbl = new('TextLabel', {
             Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
             Text = badge, TextColor3 = white, TextSize = 10,
             Font = Enum.Font.GothamBold,
             TextXAlignment = Enum.TextXAlignment.Center,
             TextYAlignment = Enum.TextYAlignment.Center,
         }, badgeBg)
+        table.insert(tr_labels, { label = badgeLbl, key = badge })
 
         button(card, 'LOAD', nil, CARD_W - 12 - 84, 46, 84, 26, function()
-            if notify then notify('Preset', name .. ' loaded — ' .. desc) end
+            if notify then notify('Preset', name .. ' loaded') end
         end, true)
     end
 
     presetCard(1, 'Rage Mode', 'Maximum aggression', 'activity', C(255, 84, 112), 'POWER')
     presetCard(2, 'Stealth', 'Low profile, low noise', 'sparkles', C(57, 190, 139), 'SILENT')
     presetCard(3, 'Balanced', 'Everything in moderation', 'dashboard', C(132, 190, 255), 'DEFAULT')
+end
+
+SPECIAL_PAGES.Noel = function(page)
+    local hero = glass(page, 0, 0, CARD_W, 168, 16, .62, false)
+    hero.LayoutOrder = 1
+
+    text(hero, 'Wish you a Merry Christmas', 16, 12, 380, 22, 12, muted)
+    text(hero, 'Christmas Special', 16, 34, 380, 28, 20, white, true)
+
+    local boxW = 86
+    local boxGap = 14
+    local startX = 16
+    local boxY = 78
+
+    local function make_box(label, x)
+        local box = glass(hero, x, boxY, boxW, 70, 12, .55, false)
+        local numLbl = new('TextLabel', {
+            Size = pos(boxW, 44), Position = pos(0, 4),
+            BackgroundTransparency = 1, Text = '00',
+            TextColor3 = white, TextSize = 30, Font = Enum.Font.GothamBold,
+            TextXAlignment = Enum.TextXAlignment.Center,
+        }, box)
+        text(box, label, 0, 48, boxW, 18, 10, muted, true)
+        return numLbl
+    end
+
+    local daysLbl = make_box('DAYS', startX)
+    local hoursLbl = make_box('HOURS', startX + (boxW + boxGap))
+    local minsLbl = make_box('MINS', startX + (boxW + boxGap) * 2)
+    local secsLbl = make_box('SECS', startX + (boxW + boxGap) * 3)
+
+    table.insert(anims, { update = function()
+        local d, h, m, s = christmas_countdown()
+        daysLbl.Text = string.format('%02d', d)
+        hoursLbl.Text = string.format('%02d', h)
+        minsLbl.Text = string.format('%02d', m)
+        secsLbl.Text = string.format('%02d', s)
+    end })
+
+    build_toggle(page, {
+        type = 'toggle', text = 'Snowfall',
+        desc = 'Ambient snow on the overlay',
+        on = false, cb = set_snow,
+    }, 2)
+
+    build_toggle(page, {
+        type = 'toggle', text = 'Music',
+        desc = 'Silent night loop',
+        on = false,
+    }, 3)
+
+    local note = glass(page, 0, 0, CARD_W, 56, 14, .55, false)
+    note.LayoutOrder = 4
+    icon(note, 'sparkles', 14, 18, 20, accent)
+    text(note, 'Until Christmas', 44, 8, 340, 18, 11, muted)
+    new('TextLabel', {
+        Size = pos(340, 24), Position = pos(44, 26),
+        BackgroundTransparency = 1, Text = 'Noel · Chan Hub 2024',
+        TextColor3 = white, TextSize = 13, Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, note)
+end
+
+SPECIAL_PAGES['Quà Tặng'] = function(page)
+    local intro = glass(page, 0, 0, CARD_W, 62, 14, .62, false)
+    intro.LayoutOrder = 1
+    icon(intro, 'sparkles', 14, 20, 22, accent)
+    text(intro, 'Christmas Gift', 44, 10, 340, 22, 15, white, true)
+    new('TextLabel', {
+        Size = pos(340, 18), Position = pos(44, 34),
+        BackgroundTransparency = 1, Text = '3 gifts waiting',
+        TextColor3 = muted, TextSize = 11, Font = Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, intro)
+
+    local function gift_card(order, name, desc, iconName, col)
+        local card = glass(page, 0, 0, CARD_W, 82, 14, .65, false)
+        card.LayoutOrder = order
+
+        frame(card, 12, 20, 44, 44, col, .25, 22)
+        icon(card, iconName, 25, 33, 18, col)
+
+        text(card, name, 68, 14, 200, 22, 15, white, true)
+        text(card, desc, 68, 38, 200, 18, 11, muted)
+
+        local btn = new('TextButton', {
+            Position = pos(CARD_W - 12 - 88, 26), Size = pos(88, 30),
+            BackgroundColor3 = C(205, 225, 255), BackgroundTransparency = .05,
+            Text = current_lang == 'vi' and 'Mở' or 'Open',
+            TextColor3 = C(20, 35, 55), TextSize = 12,
+            Font = Enum.Font.GothamBold, AutoButtonColor = false,
+        }, card)
+        round(btn, 10)
+
+        local isClaimed = false
+        on(btn.Activated, function()
+            if isClaimed then return end
+            isClaimed = true
+            btn.Text = current_lang == 'vi' and 'Đã Mở' or 'Opened'
+            btn.BackgroundColor3 = C(57, 190, 139)
+            btn.TextColor3 = white
+            btn.BackgroundTransparency = .2
+            if notify then notify(name, current_lang == 'vi' and 'Quà đã mở' or 'Gift opened') end
+        end)
+    end
+
+    gift_card(2, 'Santa', 'A generous visitor', 'sparkles', C(255, 84, 112))
+    gift_card(3, 'Snowman', 'Cold but friendly', 'image', C(132, 190, 255))
+    gift_card(4, 'Reindeer', 'Fast delivery', 'next', C(255, 154, 60))
 end
 
 local function render_page(page, def)
@@ -621,18 +952,26 @@ reopen.AnchorPoint = Vector2.new(.5, 1)
 reopen.Position = UDim2.new(.5, 0, 1, -15)
 reopen.Visible = false
 
--- notification ----------------------------------------------------------
+-- notification (compacted) ---------------------------------------------
 local ns = new('Frame', {
     AnchorPoint = Vector2.new(.5, .5), Position = UDim2.new(.5, 0, 0, -40),
-    Size = pos(28, 28), BackgroundColor3 = C(19, 24, 35),
+    Size = pos(22, 22), BackgroundColor3 = C(19, 24, 35),
     BackgroundTransparency = .08, BorderSizePixel = 0,
     Visible = false, ZIndex = 30, ClipsDescendants = true,
 }, root)
 round(ns, 999)
 new('UIStroke', { Color = C(194, 218, 255), Transparency = .6, Thickness = 1 }, ns)
-local ni = icon(ns, 'bell', 18, 16, 22, accent)
-local nt = text(ns, '', 52, 9, 252, 23, 14, white, true)
-local nd = text(ns, '', 52, 33, 252, 20, 11, muted)
+local ni = icon(ns, 'bell', 12, 14, 16, accent)
+local nt = new('TextLabel', {
+    Position = pos(34, 6), Size = pos(190, 18), BackgroundTransparency = 1,
+    Text = '', TextColor3 = white, TextSize = 12, Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+}, ns)
+local nd = new('TextLabel', {
+    Position = pos(34, 24), Size = pos(190, 16), BackgroundTransparency = 1,
+    Text = '', TextColor3 = muted, TextSize = 10, Font = Enum.Font.Gotham,
+    TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+}, ns)
 
 local trail = {}
 for i = 1, 12 do
@@ -644,8 +983,8 @@ for i = 1, 12 do
 end
 
 local ny = spring(-45, .78, 18)
-local nw = spring(28, .72, 22)
-local nh = spring(28, .78, 22)
+local nw = spring(22, .72, 22)
+local nh = spring(22, .78, 22)
 local nstate = 'idle'
 local clock = 0
 local queue = {}
@@ -656,8 +995,8 @@ local function begin(msg)
     nt.Text = msg[1]
     nd.Text = msg[2]
     ny.x = -45; ny.v = 0; ny.t = root.AbsoluteSize.Y * .40
-    nw.x = 28; nw.v = 0; nw.t = 28
-    nh.x = 28; nh.v = 0; nh.t = 28
+    nw.x = 22; nw.v = 0; nw.t = 22
+    nh.x = 22; nh.v = 0; nh.t = 22
     lastY = -45
     for _, t in ipairs(trail) do t.y = -45 end
     nstate = 'fall'; clock = 0
@@ -668,7 +1007,6 @@ notify = function(a, b)
     if nstate == 'idle' and #queue > 0 then begin(table.remove(queue, 1)) end
 end
 
--- drag ------------------------------------------------------------------
 local drag = new('TextButton', {
     Text = '', BackgroundTransparency = 1, AutoButtonColor = false,
     Position = pos(13, 5), Size = pos(230, 49),
@@ -713,7 +1051,6 @@ on(UIS.InputEnded, function(i)
     end
 end)
 
--- render loop -----------------------------------------------------------
 local time = 0
 
 on(Run.RenderStepped, function(dt)
@@ -749,19 +1086,32 @@ on(Run.RenderStepped, function(dt)
         end
     end
 
+    if snowEnabled then
+        for _, f in ipairs(snowflakes) do
+            f.y = f.y + f.speed * d
+            if f.y > vp.Y + 10 then
+                f.y = -10
+                f.x = math.random() * vp.X
+            end
+            local sway = math.sin(time * 1.2 + f.phase) * f.drift
+            f.o.Position = pos(f.x + sway, f.y)
+            f.o.Size = pos(f.size, f.size)
+        end
+    end
+
     if nstate ~= 'idle' then
         clock += dt
         local center = vp.Y * .40
-        local width = math.min(330, vp.X - 20)
+        local width = math.min(240, vp.X - 20)
         if nstate == 'fall' then
             ny.t = center
-            if clock > .40 then nstate = 'expand'; clock = 0; nw.t = width; nh.t = 68 end
+            if clock > .40 then nstate = 'expand'; clock = 0; nw.t = width; nh.t = 52 end
         elseif nstate == 'expand' then
             ny.t = center
             if clock > .42 then nstate = 'hold'; clock = 0 end
         elseif nstate == 'hold' then
             ny.t = center
-            if clock > 2.4 then nstate = 'collapse'; clock = 0; nw.t = 28; nh.t = 28 end
+            if clock > 2.4 then nstate = 'collapse'; clock = 0; nw.t = 22; nh.t = 22 end
         elseif nstate == 'collapse' then
             ny.t = center
             if clock > .36 then nstate = 'shoot'; clock = 0; ny.t = -65 end
@@ -781,7 +1131,7 @@ on(Run.RenderStepped, function(dt)
         local stretch = moving and math.min(math.abs(speed) / 1700, .35) or 0
         ns.Position = UDim2.new(.5, 0, 0, y)
         ns.Size = pos(w * (1 - stretch * .25), h * (1 + stretch))
-        local opacity = smooth((w - 100) / 170)
+        local opacity = smooth((w - 60) / 150)
         ni.ImageTransparency = 1 - opacity
         nt.TextTransparency = 1 - opacity
         nd.TextTransparency = 1 - opacity
@@ -803,8 +1153,10 @@ on(gui.Destroying, function()
     table.clear(connections)
 end)
 
+apply_language()
+
 task.defer(function()
-    if alive then notify('Welcome to Chan Hub', 'Liquid Glass · 9 pages loaded') end
+    if alive then notify('Chan Hub', 'Liquid Glass · 11 trang đã sẵn sàng') end
 end)
 
-print('[ChanHub] booted · 9 tabs ·', #tabs, 'nav items')
+print('[ChanHub] booted · 11 tabs · lang =', current_lang)
