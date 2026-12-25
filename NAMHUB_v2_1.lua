@@ -1,740 +1,292 @@
--- language: Lua (Luau), file: BloxMenuUI.lua, target: Roblox Studio / executor
--- Pure visual mockup. No remotes, no game hooks — every control only stores state in this script.
+-- Blox Fruits menu v2: CHỈ GIAO DIỆN. RightShift hoặc nút "BF" để ẩn/hiện.
+-- Chạy phía client: executor, hoặc LocalScript trong StarterPlayerScripts.
 
-local TweenService     = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
-local Players          = game:GetService("Players")
-
-local C = {
-    bg      = Color3.fromRGB(10, 12, 19),
-    card    = Color3.fromRGB(23, 27, 41),
-    card2   = Color3.fromRGB(17, 21, 33),
-    stroke  = Color3.fromRGB(255, 255, 255),
-    text    = Color3.fromRGB(230, 234, 245),
-    muted   = Color3.fromRGB(124, 132, 154),
-    accent  = Color3.fromRGB(126, 92, 255),
-    accent2 = Color3.fromRGB(64, 196, 255),
-    danger  = Color3.fromRGB(255, 84, 112),
-    ok      = Color3.fromRGB(80, 224, 168),
-}
-
-local function create(class, props)
-    local inst = Instance.new(class)
-    local parent
-    for k, v in pairs(props or {}) do
-        if k == "Parent" then parent = v else inst[k] = v end
-    end
-    if parent then inst.Parent = parent end
-    return inst
+local function notify(text)
+	print("[BF Menu] " .. text)
+	pcall(function()
+		game:GetService("StarterGui"):SetCore("SendNotification", { Title = "BF Menu", Text = text, Duration = 8 })
+	end)
 end
 
-local function corner(parent, r)
-    return create("UICorner", {CornerRadius = UDim.new(0, r), Parent = parent})
+local function main()
+	if not game:IsLoaded() then game.Loaded:Wait() end
+
+	local Players = game:GetService("Players")
+	local UserInputService = game:GetService("UserInputService")
+	local TweenService = game:GetService("TweenService")
+	local player = Players.LocalPlayer
+	if not player then
+		error("không có LocalPlayer: script đang chạy phía server")
+	end
+
+	local rgb = Color3.fromRGB
+	local C = {
+		bg = rgb(11, 17, 30), panel = rgb(18, 27, 45), card = rgb(25, 36, 58),
+		gold = rgb(245, 190, 75), goldLight = rgb(255, 226, 150),
+		text = rgb(242, 244, 250), dim = rgb(135, 150, 178), off = rgb(52, 65, 94),
+		white = rgb(255, 255, 255), black = rgb(0, 0, 0),
+	}
+
+	local function make(class, props, parent)
+		local obj = Instance.new(class)
+		if obj:IsA("GuiObject") then obj.BorderSizePixel = 0 end
+		for k, v in pairs(props) do obj[k] = v end
+		obj.Parent = parent
+		return obj
+	end
+	local function round(o, r) make("UICorner", { CornerRadius = UDim.new(0, r) }, o) end
+	local function stroke(o, color, alpha)
+		make("UIStroke", { Color = color, Transparency = alpha, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o)
+	end
+	local function gradient(o, a, b, angle)
+		make("UIGradient", { Color = ColorSequence.new(a, b), Rotation = angle }, o)
+	end
+	local function tween(o, props, time)
+		TweenService:Create(o, TweenInfo.new(time or 0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props):Play()
+	end
+	local function text(parent, value, x, y, w, h, size, color, font)
+		return make("TextLabel", {
+			BackgroundTransparency = 1, Text = value, TextSize = size, TextColor3 = color,
+			Font = font or Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left,
+			Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+		}, parent)
+	end
+	local function button(parent, props)
+		props.AutoButtonColor = false
+		props.Text = props.Text or ""
+		props.Font = props.Font or Enum.Font.GothamBold
+		props.TextSize = props.TextSize or 13
+		props.TextColor3 = props.TextColor3 or C.text
+		return make("TextButton", props, parent)
+	end
+
+	-- Chọn nơi chứa GUI: thử lần lượt, nơi nào gán được thì dùng
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "BFMenuV2"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 999999 -- nằm trên màn hình chọn phe và HUD của game
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+	local getters = {
+		function() return gethui() end,
+		function() return game:GetService("CoreGui") end,
+		function() return player:WaitForChild("PlayerGui", 10) end,
+	}
+	for _, get in ipairs(getters) do
+		local ok, target = pcall(get)
+		if ok and target then
+			local attached = pcall(function()
+				for _, name in ipairs({ "BFMenuV2", "BloxFruitsMenuUI" }) do
+					local old = target:FindFirstChild(name)
+					if old then old:Destroy() end
+				end
+				gui.Parent = target
+			end)
+			if attached and gui.Parent then break end
+		end
+	end
+	if not gui.Parent then error("không gắn được ScreenGui vào đâu") end
+
+	local W, H = 560, 350
+	local window = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(W, H), BackgroundColor3 = C.white, Active = true,
+	}, gui)
+	round(window, 16)
+	gradient(window, C.panel, C.bg, 60)
+	stroke(window, C.gold, 0.45)
+
+	local scale = make("UIScale", {}, window)
+	local fitted = 1
+	local function fit()
+		local s = gui.AbsoluteSize
+		if s.X > 100 and s.Y > 100 then
+			fitted = math.min(1, (s.X - 24) / W, (s.Y - 24) / H)
+			scale.Scale = fitted
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+
+	-- Thanh tiêu đề
+	local header = make("Frame", { Size = UDim2.new(1, 0, 0, 58), BackgroundTransparency = 1, Active = true }, window)
+	local logo = make("Frame", { Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = C.white }, header)
+	round(logo, 10)
+	gradient(logo, C.goldLight, C.gold, 90)
+	local logoText = text(logo, "BF", 0, 0, 36, 36, 14, C.bg, Enum.Font.GothamBlack)
+	logoText.TextXAlignment = Enum.TextXAlignment.Center
+	text(header, "Blox Fruits", 60, 12, 250, 20, 18, C.text, Enum.Font.GothamBlack)
+	text(header, "Bản giao diện, chưa có tính năng", 60, 32, 300, 16, 12, C.dim)
+	local close = button(header, { Position = UDim2.new(1, -44, 0, 15), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = C.card, Text = "X" })
+	round(close, 15)
+	make("Frame", { Position = UDim2.fromOffset(14, 58), Size = UDim2.new(1, -28, 0, 1), BackgroundColor3 = C.gold, BackgroundTransparency = 0.75 }, window)
+
+	local sidebar = make("Frame", { Position = UDim2.fromOffset(12, 70), Size = UDim2.fromOffset(132, H - 82), BackgroundTransparency = 1 }, window)
+	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sidebar)
+	local content = make("Frame", { Position = UDim2.fromOffset(156, 70), Size = UDim2.fromOffset(W - 168, H - 82), BackgroundTransparency = 1 }, window)
+
+	local tabs, tabCount = {}, 0
+	local function select(name)
+		for n, tab in pairs(tabs) do
+			local on = n == name
+			tab.page.Visible = on
+			tween(tab.button, { BackgroundTransparency = on and 0 or 1, TextColor3 = on and C.goldLight or C.dim })
+			tween(tab.mark, { BackgroundTransparency = on and 0 or 1 })
+		end
+	end
+	local function addTab(name)
+		tabCount = tabCount + 1
+		local b = button(sidebar, { Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = C.card, BackgroundTransparency = 1, Text = name, TextColor3 = C.dim, LayoutOrder = tabCount })
+		round(b, 9)
+		local mark = make("Frame", { Position = UDim2.fromOffset(0, 9), Size = UDim2.fromOffset(3, 18), BackgroundColor3 = C.gold, BackgroundTransparency = 1 }, b)
+		round(mark, 2)
+		local page = make("ScrollingFrame", {
+			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false,
+			CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 3, ScrollBarImageColor3 = C.gold,
+		}, content)
+		make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, page)
+		make("UIPadding", { PaddingLeft = UDim.new(0, 1), PaddingRight = UDim.new(0, 9), PaddingTop = UDim.new(0, 1), PaddingBottom = UDim.new(0, 1) }, page)
+		tabs[name] = { button = b, mark = mark, page = page }
+		b.Activated:Connect(function() select(name) end)
+		return page
+	end
+
+	local function card(page, height)
+		local c = make("Frame", { Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = C.card, LayoutOrder = #page:GetChildren() }, page)
+		round(c, 11)
+		stroke(c, C.white, 0.92)
+		return c
+	end
+
+	local function toggle(page, title, hint)
+		local c = card(page, 52)
+		text(c, title, 14, 9, 280, 18, 14, C.text, Enum.Font.GothamBold)
+		text(c, hint, 14, 28, 290, 15, 11, C.dim)
+		local track = button(c, { Position = UDim2.new(1, -58, 0, 14), Size = UDim2.fromOffset(44, 24), BackgroundColor3 = C.off })
+		round(track, 12)
+		local knob = make("Frame", { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = C.white }, track)
+		round(knob, 9)
+		local on = false
+		track.Activated:Connect(function()
+			on = not on
+			tween(track, { BackgroundColor3 = on and C.gold or C.off })
+			tween(knob, { Position = UDim2.fromOffset(on and 23 or 3, 3) })
+		end)
+	end
+
+	local function action(page, title)
+		local b = button(page, { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = C.white, Text = title, TextColor3 = C.bg, LayoutOrder = #page:GetChildren() })
+		round(b, 11)
+		gradient(b, C.goldLight, C.gold, 90)
+		b.Activated:Connect(function() notify(title .. ": chưa có tính năng") end)
+	end
+
+	local drag, dragInput, dragPage
+	local function isPress(i)
+		return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
+	end
+
+	local function slider(page, title, lo, hi, value)
+		local c = card(page, 60)
+		text(c, title, 14, 9, 260, 18, 14, C.text, Enum.Font.GothamBold)
+		local out = text(c, tostring(value), 0, 9, 60, 18, 13, C.gold, Enum.Font.GothamBold)
+		out.Position = UDim2.new(1, -74, 0, 9)
+		out.TextXAlignment = Enum.TextXAlignment.Right
+		local hit = button(c, { Position = UDim2.fromOffset(14, 32), Size = UDim2.new(1, -28, 0, 22), BackgroundTransparency = 1 })
+		local bar = make("Frame", { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = C.off }, hit)
+		round(bar, 3)
+		local fill = make("Frame", { Size = UDim2.fromScale((value - lo) / (hi - lo), 1), BackgroundColor3 = C.gold }, bar)
+		round(fill, 3)
+		local function update(pos)
+			if bar.AbsoluteSize.X <= 0 then return end
+			local a = math.clamp((pos.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+			fill.Size = UDim2.fromScale(a, 1)
+			out.Text = tostring(math.floor(lo + (hi - lo) * a + 0.5))
+		end
+		hit.InputBegan:Connect(function(i)
+			if isPress(i) then
+				drag, dragInput, dragPage = update, i, page
+				page.ScrollingEnabled = false
+				update(i.Position)
+			end
+		end)
+	end
+
+	local farm = addTab("Farm")
+	toggle(farm, "Auto farm level", "Đánh quái theo cấp hiện tại")
+	toggle(farm, "Auto farm mastery", "Luyện độ thành thạo vũ khí")
+	toggle(farm, "Auto nhiệm vụ", "Nhận nhiệm vụ phù hợp")
+	slider(farm, "Khoảng cách đánh", 5, 60, 20)
+	local fruit = addTab("Trái ác quỷ")
+	toggle(fruit, "ESP trái ác quỷ", "Đánh dấu trái trên bản đồ")
+	toggle(fruit, "Tự cất trái", "Đưa trái vào kho")
+	action(fruit, "Random trái")
+	local travel = addTab("Dịch chuyển")
+	for i = 1, 3 do action(travel, "Đến Sea " .. i) end
+	local stats = addTab("Chỉ số")
+	toggle(stats, "Cộng Melee", "Tự cộng điểm cận chiến")
+	toggle(stats, "Cộng Defense", "Tự cộng điểm phòng thủ")
+	toggle(stats, "Cộng Sword", "Tự cộng điểm kiếm")
+	local settings = addTab("Cài đặt")
+	toggle(settings, "Chống AFK", "Giữ kết nối khi treo máy")
+	slider(settings, "Số điểm mỗi lần cộng", 1, 100, 3)
+	select("Farm")
+
+	local open = button(gui, { Position = UDim2.new(0, 14, 0.5, -26), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.white, Text = "BF", TextColor3 = C.bg, Font = Enum.Font.GothamBlack, TextSize = 17 })
+	round(open, 26)
+	gradient(open, C.goldLight, C.gold, 90)
+	stroke(open, C.black, 0.5)
+
+	local function toggleWindow()
+		window.Visible = not window.Visible
+		if window.Visible then
+			scale.Scale = fitted * 0.92
+			tween(scale, { Scale = fitted }, 0.3)
+		end
+	end
+	open.Activated:Connect(toggleWindow)
+	close.Activated:Connect(toggleWindow)
+
+	header.InputBegan:Connect(function(i)
+		if not isPress(i) then return end
+		local from, start = i.Position, window.Position
+		drag, dragInput = function(pos)
+			local d = pos - from
+			window.Position = UDim2.new(start.X.Scale, start.X.Offset + d.X, start.Y.Scale, start.Y.Offset + d.Y)
+		end, i
+	end)
+
+	local connections = {
+		UserInputService.InputChanged:Connect(function(i)
+			if drag and (i == dragInput or (i.UserInputType == Enum.UserInputType.MouseMovement
+				and dragInput.UserInputType == Enum.UserInputType.MouseButton1)) then
+				drag(i.Position)
+			end
+		end),
+		UserInputService.InputEnded:Connect(function(i)
+			if drag and (i == dragInput or (i.UserInputType == Enum.UserInputType.MouseButton1
+				and dragInput.UserInputType == Enum.UserInputType.MouseButton1)) then
+				drag = nil
+				if dragPage then dragPage.ScrollingEnabled = true end
+				dragPage = nil
+			end
+		end),
+		UserInputService.InputBegan:Connect(function(i, processed)
+			if not processed and i.KeyCode == Enum.KeyCode.RightShift then toggleWindow() end
+		end),
+	}
+	gui.Destroying:Connect(function()
+		for _, c in ipairs(connections) do c:Disconnect() end
+	end)
+
+	scale.Scale = fitted * 0.92
+	tween(scale, { Scale = fitted }, 0.35)
+	notify("Menu đã tải. Bấm nút BF để ẩn/hiện.")
 end
 
-local function stroke(parent, color, thick, trans)
-    return create("UIStroke", {
-        Color = color, Thickness = thick or 1,
-        Transparency = trans or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-        Parent = parent,
-    })
+local ok, err = xpcall(main, debug.traceback)
+if not ok then
+	warn("[BF Menu] " .. tostring(err))
+	notify("Lỗi: " .. tostring(err):sub(1, 180))
 end
-
-local function grad(parent, seq, rot)
-    local g = create("UIGradient", {Color = seq, Rotation = rot or 0, Parent = parent})
-    return g
-end
-
--- wipe any prior instance (safe to re-run)
-local player = Players.LocalPlayer
-local pg = player:FindFirstChild("PlayerGui")
-if pg then
-    local old = pg:FindFirstChild("BloxMenuUI")
-    if old then old:Destroy() end
-else
-    pg = player:WaitForChild("PlayerGui")
-end
-
-local gui = create("ScreenGui", {
-    Name = "BloxMenuUI",
-    IgnoreGuiInset = true,
-    ResetOnSpawn = false,
-    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-    DisplayOrder = 100,
-    Parent = pg,
-})
-
--- window + glow ----------------------------------------------------------
-local window = create("Frame", {
-    Size = UDim2.fromOffset(720, 460),
-    Position = UDim2.fromScale(0.5, 0.5),
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    BackgroundTransparency = 1,
-    Parent = gui,
-})
-
-local glow = create("Frame", {
-    Size = UDim2.new(1, 26, 1, 26),
-    Position = UDim2.fromScale(0.5, 0.5),
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    BackgroundColor3 = C.accent,
-    BackgroundTransparency = 0.86,
-    BorderSizePixel = 0,
-    Parent = window,
-})
-corner(glow, 26)
-
-local root = create("Frame", {
-    Size = UDim2.fromScale(1, 1),
-    BackgroundColor3 = C.bg,
-    BorderSizePixel = 0,
-    Parent = window,
-})
-corner(root, 16)
-stroke(root, C.stroke, 1, 0.9)
-grad(root,
-    ColorSequence.new({
-        ColorSequenceKeypoint.new(0,   Color3.fromRGB(13, 15, 24)),
-        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(11, 13, 20)),
-        ColorSequenceKeypoint.new(1,   Color3.fromRGB(20, 15, 34)),
-    }), 118)
-
--- topbar -----------------------------------------------------------------
-local topbar = create("Frame", {
-    Size = UDim2.new(1, 0, 0, 54),
-    BackgroundTransparency = 1,
-    Parent = root,
-})
-create("Frame", {
-    Size = UDim2.new(1, -28, 0, 1),
-    Position = UDim2.new(0, 14, 1, -1),
-    BackgroundColor3 = C.stroke,
-    BackgroundTransparency = 0.93,
-    BorderSizePixel = 0,
-    Parent = topbar,
-})
-local brand = create("Frame", {
-    Size = UDim2.fromOffset(3, 18),
-    Position = UDim2.fromOffset(18, 18),
-    BackgroundColor3 = C.accent,
-    BorderSizePixel = 0,
-    Parent = topbar,
-})
-corner(brand, 2)
-create("TextLabel", {
-    Text = "OBSIDIAN",
-    Font = Enum.Font.GothamBold, TextSize = 16,
-    TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Left,
-    BackgroundTransparency = 1,
-    Size = UDim2.fromOffset(160, 20),
-    Position = UDim2.fromOffset(30, 10),
-    Parent = topbar,
-})
-create("TextLabel", {
-    Text = "Blox Fruits · Premium UI",
-    Font = Enum.Font.Gotham, TextSize = 11,
-    TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Left,
-    BackgroundTransparency = 1,
-    Size = UDim2.fromOffset(220, 16),
-    Position = UDim2.fromOffset(30, 29),
-    Parent = topbar,
-})
-
--- keybind pill
-local pill = create("Frame", {
-    Size = UDim2.fromOffset(24, 20),
-    Position = UDim2.new(1, -54, 0.5, 0),
-    AnchorPoint = Vector2.new(1, 0.5),
-    BackgroundColor3 = C.card,
-    Parent = topbar,
-})
-corner(pill, 6)
-stroke(pill, C.accent, 1, 0.55)
-create("TextLabel", {
-    Text = "R", Font = Enum.Font.GothamBold, TextSize = 11,
-    TextColor3 = C.accent, BackgroundTransparency = 1,
-    Size = UDim2.fromScale(1, 1), Parent = pill,
-})
-
--- close button
-local closeBtn = create("TextButton", {
-    Size = UDim2.fromOffset(26, 26),
-    Position = UDim2.new(1, -14, 0.5, 0),
-    AnchorPoint = Vector2.new(1, 0.5),
-    BackgroundColor3 = C.card, BackgroundTransparency = 0,
-    Text = "×", Font = Enum.Font.GothamBold, TextSize = 18,
-    TextColor3 = C.muted, AutoButtonColor = false,
-    Parent = topbar,
-})
-corner(closeBtn, 8)
-closeBtn.MouseEnter:Connect(function()
-    TweenService:Create(closeBtn, TweenInfo.new(0.12), {TextColor3 = C.danger, BackgroundColor3 = Color3.fromRGB(42, 22, 30)}):Play()
-end)
-closeBtn.MouseLeave:Connect(function()
-    TweenService:Create(closeBtn, TweenInfo.new(0.12), {TextColor3 = C.muted, BackgroundColor3 = C.card}):Play()
-end)
-closeBtn.MouseButton1Click:Connect(function()
-    window.Visible = false
-end)
-
--- sidebar ----------------------------------------------------------------
-local sidebar = create("Frame", {
-    Size = UDim2.new(0, 170, 1, -90),
-    Position = UDim2.fromOffset(0, 54),
-    BackgroundTransparency = 1,
-    Parent = root,
-})
-
--- content ----------------------------------------------------------------
-local content = create("Frame", {
-    Size = UDim2.new(1, -170, 1, -90),
-    Position = UDim2.fromOffset(170, 54),
-    BackgroundTransparency = 1,
-    Parent = root,
-})
-
-local search = create("TextBox", {
-    Size = UDim2.new(1, -28, 0, 34),
-    Position = UDim2.fromOffset(14, 12),
-    BackgroundColor3 = C.card2,
-    Text = "", PlaceholderText = "Search controls…",
-    Font = Enum.Font.Gotham, TextSize = 13,
-    TextColor3 = C.text, PlaceholderColor3 = C.muted,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    ClearTextOnFocus = false, ClipsDescendants = true,
-    Parent = content,
-})
-corner(search, 9)
-stroke(search, C.stroke, 1, 0.94)
-create("UIPadding", {PaddingLeft = UDim.new(0, 12), Parent = search})
-
-local scroll = create("ScrollingFrame", {
-    Size = UDim2.new(1, 0, 1, -56),
-    Position = UDim2.fromOffset(0, 56),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 2,
-    ScrollBarImageColor3 = C.accent,
-    ScrollBarImageTransparency = 0.25,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    Parent = content,
-})
-create("UIPadding", {
-    PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14),
-    PaddingTop = UDim.new(0, 4),  PaddingBottom = UDim.new(0, 14),
-    Parent = scroll,
-})
-create("UIListLayout", {
-    FillDirection = Enum.FillDirection.Vertical,
-    SortOrder = Enum.SortOrder.LayoutOrder,
-    Padding = UDim.new(0, 6),
-    Parent = scroll,
-})
-
--- footer -----------------------------------------------------------------
-local footer = create("Frame", {
-    Size = UDim2.new(1, 0, 0, 36),
-    Position = UDim2.new(0, 0, 1, -36),
-    BackgroundTransparency = 1,
-    Parent = root,
-})
-create("Frame", {
-    Size = UDim2.new(1, -28, 0, 1),
-    Position = UDim2.fromOffset(14, 0),
-    BackgroundColor3 = C.stroke, BackgroundTransparency = 0.93,
-    BorderSizePixel = 0, Parent = footer,
-})
-local dot = create("Frame", {
-    Size = UDim2.fromOffset(6, 6),
-    Position = UDim2.fromOffset(16, 15),
-    BackgroundColor3 = C.ok, BorderSizePixel = 0, Parent = footer,
-})
-corner(dot, 3)
-create("TextLabel", {
-    Text = "Connected", Font = Enum.Font.Gotham, TextSize = 11,
-    TextColor3 = C.muted, BackgroundTransparency = 1,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    Size = UDim2.fromOffset(120, 16), Position = UDim2.fromOffset(28, 10),
-    Parent = footer,
-})
-create("TextLabel", {
-    Text = "v2.4.1 · OBSIDIAN", Font = Enum.Font.Gotham, TextSize = 11,
-    TextColor3 = C.muted, BackgroundTransparency = 1,
-    TextXAlignment = Enum.TextXAlignment.Right,
-    Size = UDim2.fromOffset(160, 16),
-    Position = UDim2.new(1, -16, 0, 10),
-    AnchorPoint = Vector2.new(1, 0),
-    Parent = footer,
-})
-
--- drag -------------------------------------------------------------------
-do
-    local dragging, dragStart, startPos = false, nil, nil
-    topbar.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = window.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    dragging = false
-                end
-            end)
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if not dragging then return end
-        if input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch then
-            local d = input.Position - dragStart
-            window.Position = UDim2.new(
-                startPos.X.Scale, startPos.X.Offset + d.X,
-                startPos.Y.Scale, startPos.Y.Offset + d.Y)
-        end
-    end)
-end
-
--- data -------------------------------------------------------------------
-local TABS = {
-    { name = "Combat", items = {
-        { type = "header", text = "AIM" },
-        { type = "toggle", text = "Aimbot", desc = "Smooth target lock, FOV clamped", on = true, key = "E" },
-        { type = "slider", text = "FOV Radius", desc = "Degrees from crosshair", value = 90, min = 0, max = 360, suffix = "°" },
-        { type = "slider", text = "Smoothing", desc = "Camera lerp factor", value = 0.35, min = 0, max = 1, suffix = "" },
-        { type = "button", text = "Hitbox Priority", desc = "Target selection", value = "Head" },
-        { type = "header", text = "COOLDOWN" },
-        { type = "toggle", text = "Auto Ability", desc = "Cast on key press", on = false },
-    }},
-    { name = "Player", items = {
-        { type = "header", text = "BODY" },
-        { type = "toggle", text = "God Mode", desc = "Ignore incoming damage", on = true, key = "G" },
-        { type = "slider", text = "Walk Speed", desc = "Studs per second", value = 16, min = 8, max = 200, suffix = "" },
-        { type = "slider", text = "Jump Power", desc = "Jump force", value = 50, min = 50, max = 300, suffix = "" },
-        { type = "header", text = "RECOVERY" },
-        { type = "toggle", text = "Anti Ragdoll", desc = "Reset physics state", on = false },
-        { type = "toggle", text = "Auto Heal", desc = "Regen below threshold", on = false },
-    }},
-    { name = "Farm", items = {
-        { type = "header", text = "LOOT" },
-        { type = "toggle", text = "Auto Farm", desc = "Clear nearby enemies", on = true, key = "F" },
-        { type = "slider", text = "Farm Radius", desc = "Search range", value = 150, min = 10, max = 500, suffix = " st" },
-        { type = "toggle", text = "Auto Collect", desc = "Pick up drops", on = true },
-        { type = "button", text = "Auto Sell", desc = "Sell interval", value = "Every 60s" },
-    }},
-    { name = "Teleport", items = {
-        { type = "header", text = "MOVEMENT" },
-        { type = "toggle", text = "Teleport to Cursor", desc = "Jump to aim point", on = true },
-        { type = "slider", text = "Jump Radius", desc = "Max distance", value = 400, min = 50, max = 1500, suffix = " st" },
-        { type = "button", text = "Save Location", desc = "Store current position", value = "Slot 1" },
-        { type = "button", text = "Teleport Island", desc = "Destination", value = "Random" },
-    }},
-    { name = "Visuals", items = {
-        { type = "header", text = "OVERLAY" },
-        { type = "toggle", text = "ESP", desc = "Highlight nearby players", on = true },
-        { type = "slider", text = "ESP Distance", desc = "Render cutoff", value = 800, min = 100, max = 2000, suffix = " st" },
-        { type = "toggle", text = "Tracers", desc = "Line from origin", on = true },
-        { type = "toggle", text = "Name Tags", desc = "Show player names", on = true },
-        { type = "toggle", text = "Team Check", desc = "Skip allies", on = false },
-    }},
-    { name = "Misc", items = {
-        { type = "header", text = "SYSTEM" },
-        { type = "toggle", text = "Anti AFK", desc = "Keep session alive", on = true },
-        { type = "toggle", text = "FPS Booster", desc = "Trim effects", on = false },
-        { type = "button", text = "Server Hop", desc = "Region", value = "SG" },
-        { type = "toggle", text = "Hide UI", desc = "Toggle with keybind", on = false, key = "R" },
-    }},
-}
-
-local draggingSlider = nil
-
-local function fmt_value(v, def)
-    local span = def.max - def.min
-    local s
-    if span <= 1 then
-        s = string.format("%.2f", v)
-    else
-        s = string.format("%d", math.floor(v + 0.5))
-    end
-    return s .. (def.suffix or "")
-end
-
--- row builders -----------------------------------------------------------
-local function make_header(parent, def, order)
-    return create("Frame", {
-        Size = UDim2.new(1, 0, 0, 30),
-        BackgroundTransparency = 1,
-        LayoutOrder = order,
-        Parent = parent,
-    }).Name = "Header" -- dummy; real build below
-end
-
-local function build_header(parent, def, order)
-    local row = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 30),
-        BackgroundTransparency = 1, LayoutOrder = order, Parent = parent,
-    })
-    create("TextLabel", {
-        Text = string.upper(def.text), Font = Enum.Font.GothamBold,
-        TextSize = 11, TextColor3 = C.muted,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1,
-        Size = UDim2.fromScale(1, 1), Parent = row,
-    })
-    return row
-end
-
-local function build_toggle(parent, def, order)
-    local row = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 52),
-        BackgroundTransparency = 1, LayoutOrder = order, Parent = parent,
-    })
-    row:SetAttribute("s", string.lower(def.text))
-
-    create("TextLabel", {
-        Text = def.text, Font = Enum.Font.GothamMedium, TextSize = 14,
-        TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, -96, 0, 20), Position = UDim2.fromOffset(0, 6),
-        Parent = row,
-    })
-    create("TextLabel", {
-        Text = def.desc or "", Font = Enum.Font.Gotham, TextSize = 12,
-        TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1, TextTruncate = Enum.TextTruncate.AtEnd,
-        Size = UDim2.new(1, -96, 0, 16), Position = UDim2.fromOffset(0, 28),
-        Parent = row,
-    })
-
-    if def.key then
-        local badge = create("Frame", {
-            Size = UDim2.fromOffset(22, 18),
-            Position = UDim2.new(1, -58, 0.5, 0),
-            AnchorPoint = Vector2.new(1, 0.5),
-            BackgroundColor3 = C.card2, Parent = row,
-        })
-        corner(badge, 5)
-        create("TextLabel", {
-            Text = def.key, Font = Enum.Font.GothamBold, TextSize = 10,
-            TextColor3 = C.muted, BackgroundTransparency = 1,
-            Size = UDim2.fromScale(1, 1), Parent = badge,
-        })
-    end
-
-    local switch = create("Frame", {
-        Size = UDim2.fromOffset(42, 24),
-        Position = UDim2.new(1, -4, 0.5, 0),
-        AnchorPoint = Vector2.new(1, 0.5),
-        BackgroundColor3 = C.card, Parent = row,
-    })
-    corner(switch, 12)
-    stroke(switch, C.stroke, 1, 0.9)
-
-    local knob = create("Frame", {
-        Size = UDim2.fromOffset(18, 18),
-        Position = UDim2.fromOffset(3, 3),
-        BackgroundColor3 = C.muted, BorderSizePixel = 0, Parent = switch,
-    })
-    corner(knob, 9)
-
-    local on = def.on and true or false
-    local function paint(animate)
-        local target = on
-        local info = TweenInfo.new(animate and 0.15 or 0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-        TweenService:Create(knob, info, {
-            Position = target and UDim2.fromOffset(21, 3) or UDim2.fromOffset(3, 3),
-            BackgroundColor3 = target and C.accent or C.muted,
-        }):Play()
-        TweenService:Create(switch, info, {
-            BackgroundColor3 = target and Color3.fromRGB(30, 24, 56) or C.card,
-        }):Play()
-        TweenService:Create(switch.UIStroke, info, {
-            Transparency = target and 0.55 or 0.9,
-            Color = target and C.accent or C.stroke,
-        }):Play()
-    end
-    paint(false)
-
-    local hit = create("TextButton", {
-        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-        Text = "", AutoButtonColor = false, Parent = row,
-    })
-    hit.MouseButton1Click:Connect(function()
-        on = not on
-        paint(true)
-    end)
-    return row
-end
-
-local function build_slider(parent, def, order)
-    local row = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 62),
-        BackgroundTransparency = 1, LayoutOrder = order, Parent = parent,
-    })
-    row:SetAttribute("s", string.lower(def.text))
-
-    create("TextLabel", {
-        Text = def.text, Font = Enum.Font.GothamMedium, TextSize = 14,
-        TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, -70, 0, 20), Position = UDim2.fromOffset(0, 4),
-        Parent = row,
-    })
-    create("TextLabel", {
-        Text = def.desc or "", Font = Enum.Font.Gotham, TextSize = 12,
-        TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1, TextTruncate = Enum.TextTruncate.AtEnd,
-        Size = UDim2.new(1, -70, 0, 16), Position = UDim2.fromOffset(0, 24),
-        Parent = row,
-    })
-    local valueLabel = create("TextLabel", {
-        Text = "", Font = Enum.Font.GothamBold, TextSize = 13,
-        TextColor3 = C.accent, TextXAlignment = Enum.TextXAlignment.Right,
-        BackgroundTransparency = 1,
-        Size = UDim2.fromOffset(64, 20), Position = UDim2.new(1, 0, 0, 4),
-        AnchorPoint = Vector2.new(1, 0), Parent = row,
-    })
-
-    local track = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 4),
-        Position = UDim2.fromOffset(0, 48),
-        BackgroundColor3 = C.card, BorderSizePixel = 0, Parent = row,
-    })
-    corner(track, 2)
-
-    local fill = create("Frame", {
-        Size = UDim2.new(0, 0, 1, 0),
-        BackgroundColor3 = C.accent, BorderSizePixel = 0, Parent = track,
-    })
-    corner(fill, 2)
-    grad(fill, ColorSequence.new(C.accent, C.accent2), 0)
-
-    local knob = create("Frame", {
-        Size = UDim2.fromOffset(12, 12),
-        Position = UDim2.new(0, 0, 0.5, 0),
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundColor3 = C.text, BorderSizePixel = 0, Parent = track,
-    })
-    corner(knob, 6)
-    stroke(knob, C.accent, 2, 0)
-
-    local initial = math.clamp((def.value - def.min) / math.max(def.max - def.min, 1e-6), 0, 1)
-
-    local function set_alpha(alpha)
-        alpha = math.clamp(alpha, 0, 1)
-        fill.Size = UDim2.new(alpha, 0, 1, 0)
-        knob.Position = UDim2.new(alpha, 0, 0.5, 0)
-        local v = def.min + (def.max - def.min) * alpha
-        valueLabel.Text = fmt_value(v, def)
-    end
-    set_alpha(initial)
-
-    local hit = create("TextButton", {
-        Size = UDim2.new(1, 0, 0, 22),
-        Position = UDim2.fromOffset(0, 38),
-        BackgroundTransparency = 1, Text = "", AutoButtonColor = false,
-        Parent = row,
-    })
-
-    local function alpha_from_x(x)
-        local abs = track.AbsolutePosition.X
-        local width = math.max(track.AbsoluteSize.X, 1)
-        return (x - abs) / width
-    end
-
-    hit.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            draggingSlider = { track = track, set = set_alpha }
-            set_alpha(alpha_from_x(input.Position.X))
-        end
-    end)
-
-    return row
-end
-
-local function build_button(parent, def, order)
-    local row = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 48),
-        BackgroundTransparency = 1, LayoutOrder = order, Parent = parent,
-    })
-    row:SetAttribute("s", string.lower(def.text))
-
-    create("TextLabel", {
-        Text = def.text, Font = Enum.Font.GothamMedium, TextSize = 14,
-        TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, -160, 0, 20), Position = UDim2.fromOffset(0, 4),
-        Parent = row,
-    })
-    create("TextLabel", {
-        Text = def.desc or "", Font = Enum.Font.Gotham, TextSize = 12,
-        TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1, TextTruncate = Enum.TextTruncate.AtEnd,
-        Size = UDim2.new(1, -160, 0, 16), Position = UDim2.fromOffset(0, 24),
-        Parent = row,
-    })
-    local btn = create("TextButton", {
-        Size = UDim2.fromOffset(136, 28),
-        Position = UDim2.new(1, -4, 0.5, 0),
-        AnchorPoint = Vector2.new(1, 0.5),
-        BackgroundColor3 = C.card2, Text = "",
-        AutoButtonColor = false, Parent = row,
-    })
-    corner(btn, 8)
-    stroke(btn, C.stroke, 1, 0.92)
-    create("TextLabel", {
-        Text = def.value or "—", Font = Enum.Font.GothamMedium, TextSize = 12,
-        TextColor3 = C.text, BackgroundTransparency = 1,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0),
-        Parent = btn,
-    })
-    create("TextLabel", {
-        Text = "▾", Font = Enum.Font.GothamBold, TextSize = 11,
-        TextColor3 = C.muted, BackgroundTransparency = 1,
-        Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -14, 0.5, 0),
-        AnchorPoint = Vector2.new(1, 0.5), Parent = btn,
-    })
-    btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = C.card}):Play()
-    end)
-    btn.MouseLeave:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.12), {BackgroundColor3 = C.card2}):Play()
-    end)
-    return row
-end
-
--- tab rendering ----------------------------------------------------------
-local tab_buttons = {}
-local current_tab = 1
-
-local function render_tab(index)
-    for _, child in ipairs(scroll:GetChildren()) do
-        if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
-            child:Destroy()
-        end
-    end
-    local def = TABS[index]
-    if not def then return end
-    local order = 0
-    for _, item in ipairs(def.items) do
-        order = order + 1
-        if item.type == "header" then
-            build_header(scroll, item, order)
-        elseif item.type == "toggle" then
-            build_toggle(scroll, item, order)
-        elseif item.type == "slider" then
-            build_slider(scroll, item, order)
-        elseif item.type == "button" then
-            build_button(scroll, item, order)
-        end
-    end
-    scroll.CanvasPosition = Vector2.zero
-end
-
-local function select_tab(index)
-    current_tab = index
-    for i, b in ipairs(tab_buttons) do
-        local on = (i == index)
-        b.indicator.Visible = on
-        TweenService:Create(b.label, TweenInfo.new(0.14), {
-            TextColor3 = on and C.text or C.muted,
-        }):Play()
-        TweenService:Create(b.btn, TweenInfo.new(0.14), {
-            BackgroundTransparency = on and 0 or 1,
-            BackgroundColor3 = on and C.card or C.card2,
-        }):Play()
-    end
-    render_tab(index)
-end
-
--- build sidebar ----------------------------------------------------------
-for i, def in ipairs(TABS) do
-    local btn = create("TextButton", {
-        Size = UDim2.new(1, -16, 0, 38),
-        Position = UDim2.fromOffset(8, 8 + (i - 1) * 42),
-        BackgroundColor3 = C.card2, BackgroundTransparency = 1,
-        Text = "", AutoButtonColor = false, Parent = sidebar,
-    })
-    corner(btn, 9)
-
-    local indicator = create("Frame", {
-        Size = UDim2.fromOffset(3, 18),
-        Position = UDim2.new(0, 0, 0.5, 0),
-        AnchorPoint = Vector2.new(0, 0.5),
-        BackgroundColor3 = C.accent,
-        BorderSizePixel = 0,
-        Visible = false,
-        Parent = btn,
-    })
-    corner(indicator, 2)
-
-    local label = create("TextLabel", {
-        Text = def.name, Font = Enum.Font.GothamMedium, TextSize = 13,
-        TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(14, 0),
-        Parent = btn,
-    })
-
-    btn.MouseEnter:Connect(function()
-        if current_tab ~= i then
-            TweenService:Create(label, TweenInfo.new(0.12), {TextColor3 = C.text}):Play()
-        end
-    end)
-    btn.MouseLeave:Connect(function()
-        if current_tab ~= i then
-            TweenService:Create(label, TweenInfo.new(0.12), {TextColor3 = C.muted}):Play()
-        end
-    end)
-    btn.MouseButton1Click:Connect(function()
-        select_tab(i)
-    end)
-
-    tab_buttons[i] = { btn = btn, label = label, indicator = indicator }
-end
-
--- search filter ----------------------------------------------------------
-search:GetPropertyChangedSignal("Text"):Connect(function()
-    local q = string.lower(search.Text or "")
-    for _, child in ipairs(scroll:GetChildren()) do
-        if child:IsA("Frame") then
-            local tag = child:GetAttribute("s")
-            if tag then
-                child.Visible = (q == "" or string.find(tag, q, 1, true) ~= nil)
-            end
-        end
-    end
-end)
-
--- global slider drag -----------------------------------------------------
-UserInputService.InputChanged:Connect(function(input)
-    if not draggingSlider then return end
-    if input.UserInputType == Enum.UserInputType.MouseMovement
-    or input.UserInputType == Enum.UserInputType.Touch then
-        local track = draggingSlider.track
-        local abs = track.AbsolutePosition.X
-        local width = math.max(track.AbsoluteSize.X, 1)
-        draggingSlider.set((input.Position.X - abs) / width)
-    end
-end)
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        draggingSlider = nil
-    end
-end)
-
--- keybind R to reopen ----------------------------------------------------
-UserInputService.InputBegan:Connect(function(input, processed)
-    if processed then return end
-    if input.KeyCode == Enum.KeyCode.R then
-        window.Visible = not window.Visible
-    end
-end)
-
--- boot -------------------------------------------------------------------
-select_tab(1)
