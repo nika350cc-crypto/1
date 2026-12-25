@@ -1,11 +1,9 @@
--- language: Lua (Luau), file: Khanhly_BloxFruits.lua
--- Aesthetic + spring/glass engine từ Khanhly_LiquidGlass, dữ liệu từ OBSIDIAN TABS.
--- Pure UI. Không gọi remote, không hook game.
+-- language: Lua (Luau), file: ChanHub.lua
+-- Liquid Glass UI · Blox Fruits · 9 tab: Combat/Player/Farm/Teleport/Visuals/Misc/Profile/Stats/Presets
 
 local Players = game:GetService('Players')
 local Run     = game:GetService('RunService')
 local UIS     = game:GetService('UserInputService')
-local TS      = game:GetService('TweenService')
 
 local CFG = { MascotAsset = '', MascotFPS = 7, NativeBlur = true }
 
@@ -28,8 +26,10 @@ local function wipe_old()
     local lp = Players.LocalPlayer
     for _, host in ipairs({ parent, lp and lp:FindFirstChild('PlayerGui') }) do
         if host then
-            local o = host:FindFirstChild('KhanhlyBF')
-            if o then o:Destroy() end
+            for _, name in ipairs({ 'ChanHub', 'KhanhlyBF' }) do
+                local o = host:FindFirstChild(name)
+                if o then o:Destroy() end
+            end
         end
     end
 end
@@ -68,21 +68,11 @@ local function text(p, s, x, y, w, h, size, color, bold)
 end
 
 local icons = {
-    dashboard = 139929981863901,
-    settings  = 80758916183665,
-    bell      = 97392696311902,
-    image     = 112751259236831,
-    next      = 92473583511724,
-    close     = 110786993356448,
-    minus     = 118026365011536,
-    expand    = 73085922906397,
-    refresh   = 138133190015277,
-    activity  = 94212016861936,
-    play      = 135609604299893,
-    sparkles  = 138635884129147,
-    check     = 93898873302694,
-    sliders   = 85538382643347,
-    arrow     = 113692007244654,
+    dashboard = 139929981863901, settings = 80758916183665, bell = 97392696311902,
+    image = 112751259236831, next = 92473583511724, close = 110786993356448,
+    minus = 118026365011536, expand = 73085922906397, refresh = 138133190015277,
+    activity = 94212016861936, play = 135609604299893, sparkles = 138635884129147,
+    check = 93898873302694, sliders = 85538382643347, arrow = 113692007244654,
 }
 local function icon(p, n, x, y, s, color)
     return new('ImageLabel', {
@@ -101,7 +91,7 @@ local function on(sig, fn)
 end
 
 local gui = new('ScreenGui', {
-    Name = 'KhanhlyBF', ResetOnSpawn = false, IgnoreGuiInset = false,
+    Name = 'ChanHub', ResetOnSpawn = false, IgnoreGuiInset = false,
     DisplayOrder = 100, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, parent)
 if type(syn) == 'table' and type(syn.protect_gui) == 'function' then
@@ -110,7 +100,6 @@ end
 
 local root = new('Frame', { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
 
--- spring ----------------------------------------------------------------
 local function spring(x, z, w) return { x = x, v = 0, t = x, z = z or .8, w = w or 24 } end
 local function step(s, dt)
     local x, v, w, z = s.x - s.t, s.v, s.w, s.z
@@ -126,25 +115,17 @@ local function step(s, dt)
         s.x = s.t + e * (x * c + (v + z * w * x) / d * b)
         s.v = e * (v * c - (z * w * v + w * w * x) / d * b)
     end
-    if math.abs(s.x - s.t) < .0005 and math.abs(s.v) < .005 then
-        s.x = s.t; s.v = 0
-    end
+    if math.abs(s.x - s.t) < .0005 and math.abs(s.v) < .005 then s.x = s.t; s.v = 0 end
     return s.x
 end
 local function smooth(t) t = math.clamp(t, 0, 1); return t * t * (3 - 2 * t) end
 local function mix(a, b, t) return a + (b - a) * t end
 
--- glass -----------------------------------------------------------------
-local glassLayers = {}
 local blurs = {}
 local function glass(p, x, y, w, h, r, alpha, blur)
     local o = frame(p, x, y, w, h, C(20, 26, 39), alpha, r)
-    table.insert(glassLayers, { o = o, a = alpha })
     new('UIStroke', { Color = C(198, 221, 255), Transparency = .76, Thickness = 1 }, o)
-    new('UIGradient', {
-        Rotation = 125,
-        Color = ColorSequence.new(C(132, 153, 184), C(29, 38, 56)),
-    }, o)
+    new('UIGradient', { Rotation = 125, Color = ColorSequence.new(C(132, 153, 184), C(29, 38, 56)) }, o)
     new('ImageLabel', {
         Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
         Image = 'rbxassetid://131126436897551', ImageColor3 = white,
@@ -160,17 +141,12 @@ local function glass(p, x, y, w, h, r, alpha, blur)
             b.Transparency = .3
             b.Parent = o
         end)
-        if ok then
-            table.insert(blurs, b)
-        else
-            if b then b:Destroy() end
-            o.BackgroundTransparency = math.min(alpha, .18)
-        end
+        if ok then table.insert(blurs, b)
+        else if b then b:Destroy() end; o.BackgroundTransparency = math.min(alpha, .18) end
     end
     return o
 end
 
--- button ----------------------------------------------------------------
 local anims = {}
 local function button(p, label, n, x, y, w, h, fn, primary)
     local b = new('TextButton', {
@@ -195,10 +171,9 @@ local function button(p, label, n, x, y, w, h, fn, primary)
     return b
 end
 
--- window ----------------------------------------------------------------
 local holder = new('Frame', {
     AnchorPoint = Vector2.new(.5, .5), Position = UDim2.fromScale(.5, .55),
-    Size = pos(620, 380), BackgroundTransparency = 1,
+    Size = pos(620, 420), BackgroundTransparency = 1,
 }, root)
 local fit = new('UIScale', { Scale = 1 }, holder)
 local motion = new('Frame', {
@@ -223,11 +198,11 @@ else
     mascot.ScaleType = Enum.ScaleType.Fit
 end
 
-local win = glass(motion, 0, 0, 620, 380, 24, .25, true)
+local win = glass(motion, 0, 0, 620, 420, 24, .25, true)
 win.ZIndex = 2
 
-text(win, 'KHANHLY / BLOX', 24, 10, 220, 28, 16, white, true)
-text(win, 'LIQUID GLASS EDITION', 24, 37, 220, 16, 10, muted, false)
+text(win, 'CHAN HUB', 24, 10, 220, 28, 16, white, true)
+text(win, 'LIQUID GLASS EDITION', 24, 37, 260, 16, 10, muted, false)
 
 local status = frame(win, 250, 14, 100, 25, C(91, 190, 165), .81, 13)
 frame(status, 9, 9, 7, 7, C(113, 242, 178), 0, 4)
@@ -239,23 +214,18 @@ local reopen
 local function setOpen(v)
     visible = v
     openSpring.t = v and 1 or .78
-    if v then
-        holder.Visible = true
-        reopen.Visible = false
-    else
-        reopen.Visible = true
-    end
+    if v then holder.Visible = true; reopen.Visible = false
+    else reopen.Visible = true end
 end
 
 button(win, '', 'bell', 474, 13, 38, 34, function()
-    if notify then notify('Notification', 'Your Liquid Glass dashboard is ready.') end
+    if notify then notify('Notification', 'Your Chan Hub dashboard is ready.') end
 end)
 button(win, '', 'minus', 516, 13, 38, 34, function() setOpen(false) end)
 button(win, '', 'close', 558, 13, 38, 34, function() setOpen(false) end)
 
--- nav + pane ------------------------------------------------------------
-local nav = glass(win, 14, 64, 144, 296, 18, .60, false)
-local pane = frame(win, 171, 64, 435, 296, white, 1)
+local nav = glass(win, 14, 64, 144, 336, 18, .60, false)
+local pane = frame(win, 171, 64, 435, 336, white, 1)
 pane.ClipsDescendants = true
 
 local TABS = {
@@ -306,6 +276,9 @@ local TABS = {
         { type = 'button', text = 'Server Hop', desc = 'Region', value = 'SG' },
         { type = 'toggle', text = 'Hide UI', desc = 'Toggle with keybind', on = false, key = 'R' },
     }},
+    { name = 'Profile',  icon = 'dashboard' },
+    { name = 'Stats',    icon = 'activity' },
+    { name = 'Presets',  icon = 'sparkles' },
 }
 
 local pages = {}
@@ -314,7 +287,10 @@ local active = 1
 local pageSpring = spring(0, .82, 25)
 local oldPage = nil
 local direction = 1
-local highlight = frame(nav, 7, 9, 130, 36, C(138, 185, 250), .77, 10)
+local TAB_H = 28
+local TAB_GAP = 4
+local TAB_STEP = TAB_H + TAB_GAP
+local highlight = frame(nav, 7, 9, 130, TAB_H, C(138, 185, 250), .77, 10)
 local highlightSpring = spring(9, .77, 25)
 
 local function selectPage(i)
@@ -323,7 +299,7 @@ local function selectPage(i)
     oldPage = pages[active]
     direction = i > active and 1 or -1
     active = i
-    highlightSpring.t = 9 + (i - 1) * 44
+    highlightSpring.t = 9 + (i - 1) * TAB_STEP
     pageSpring.x = 0; pageSpring.v = 0; pageSpring.t = 1
     pages[i].Position = pos(direction * 435, 0)
     pages[i].Visible = true
@@ -337,7 +313,6 @@ local function fmt(v, def)
     return s .. (def.suffix or '')
 end
 
--- builders --------------------------------------------------------------
 local CARD_W = 415
 
 local function build_header(page, def, order)
@@ -356,7 +331,7 @@ local function build_toggle(page, def, order)
 
     if def.key then
         local badge = frame(card, 300, 17, 22, 18, C(70, 84, 104), .55, 5)
-        local bl = new('TextLabel', {
+        new('TextLabel', {
             Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
             Text = def.key, TextColor3 = white, TextSize = 10,
             Font = Enum.Font.GothamBold,
@@ -421,8 +396,8 @@ local function build_slider(page, def, order)
 
     local valLabel = new('TextLabel', {
         Size = pos(80, 20), Position = pos(CARD_W - 13 - 80, 6),
-        BackgroundTransparency = 1, Text = '', TextColor3 = accent, TextSize = 13,
-        Font = Enum.Font.GothamBold,
+        BackgroundTransparency = 1, Text = '', TextColor3 = accent,
+        TextSize = 13, Font = Enum.Font.GothamBold,
         TextXAlignment = Enum.TextXAlignment.Right,
     }, card)
 
@@ -461,9 +436,7 @@ local function build_slider(page, def, order)
         end
     end)
 
-    table.insert(anims, { update = function(dt)
-        paint(step(valueSpring, dt))
-    end})
+    table.insert(anims, { update = function(dt) paint(step(valueSpring, dt)) end })
     return card
 end
 
@@ -485,9 +458,122 @@ local function build_button(page, def, order)
     return card
 end
 
+-- special pages ---------------------------------------------------------
+local SPECIAL_PAGES = {}
+
+SPECIAL_PAGES.Profile = function(page)
+    local headerCard = glass(page, 0, 0, CARD_W, 110, 16, .62, false)
+    headerCard.LayoutOrder = 1
+
+    frame(headerCard, 14, 14, 80, 80, C(40, 48, 68), .55, 16)
+    new('ImageLabel', {
+        Position = pos(16, 16), Size = pos(76, 76), BackgroundTransparency = 1,
+        Image = 'rbxthumb://type=AvatarBust&id=' .. player.UserId .. '&w=150&h=150',
+        ScaleType = Enum.ScaleType.Fit,
+    }, headerCard)
+
+    text(headerCard, player.DisplayName or player.Name, 108, 18, 280, 26, 18, white, true)
+    text(headerCard, '@' .. player.Name, 108, 46, 280, 20, 12, muted)
+
+    local pill = frame(headerCard, 108, 74, 96, 22, C(91, 190, 165), .8, 11)
+    frame(pill, 8, 8, 6, 6, C(113, 242, 178), 0, 3)
+    new('TextLabel', {
+        Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+        Text = 'PREMIUM', TextColor3 = white, TextSize = 10,
+        Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextYAlignment = Enum.TextYAlignment.Center,
+    }, pill)
+
+    local function statBar(label, value, max, order, col)
+        local card = glass(page, 0, 0, CARD_W, 52, 14, .65, false)
+        card.LayoutOrder = order
+        text(card, label, 13, 6, 200, 20, 13, white, true)
+        new('TextLabel', {
+            Size = pos(120, 20), Position = pos(CARD_W - 13 - 120, 6),
+            BackgroundTransparency = 1, Text = value .. ' / ' .. max,
+            TextColor3 = col or accent, TextSize = 12, Font = Enum.Font.GothamBold,
+            TextXAlignment = Enum.TextXAlignment.Right,
+        }, card)
+
+        local track = frame(card, 13, 36, CARD_W - 26, 6, C(38, 44, 60), 0, 3)
+        local fill = frame(track, 0, 0, 0, 6, col or accent, 0, 3)
+        new('UIGradient', { Color = ColorSequence.new(col or accent, accent2) }, fill)
+        local sp = spring(0, .75, 22)
+        sp.t = math.clamp(value / max, 0, 1)
+        table.insert(anims, { update = function(dt)
+            fill.Size = UDim2.new(step(sp, dt), 0, 1, 0)
+        end })
+    end
+
+    statBar('Level', 2450, 2600, 2, C(132, 190, 255))
+    statBar('Playtime', 142, 500, 3, C(57, 190, 139))
+    statBar('Bounty', 125400, 200000, 4, C(255, 154, 60))
+
+    local infoCard = glass(page, 0, 0, CARD_W, 56, 14, .62, false)
+    infoCard.LayoutOrder = 5
+    text(infoCard, 'Member since', 13, 8, 200, 18, 11, muted)
+    text(infoCard, 'January 2024', 13, 26, 200, 20, 14, white, true)
+    icon(infoCard, 'check', CARD_W - 40, 18, 20, C(57, 190, 139))
+end
+
+SPECIAL_PAGES.Stats = function(page)
+    local grid = new('Frame', {
+        Size = pos(CARD_W, 212), BackgroundTransparency = 1, LayoutOrder = 1,
+    }, page)
+
+    local function statCard(x, y, label, value, iconName, col)
+        local card = glass(grid, x, y, 200, 100, 14, .65, false)
+        icon(card, iconName, 14, 14, 22, col)
+        text(card, label, 44, 14, 140, 22, 11, muted, true)
+        text(card, value, 14, 46, 180, 44, 32, white, true)
+        local trend = frame(card, 14, 92, 40, 4, col, .35, 2)
+        frame(trend, 0, 0, 28, 4, col, 0, 2)
+    end
+
+    statCard(0, 0, 'KILLS', '1,247', 'activity', C(255, 84, 112))
+    statCard(215, 0, 'DEATHS', '89', 'close', C(255, 154, 60))
+    statCard(0, 108, 'WINS', '342', 'check', C(57, 190, 139))
+    statCard(215, 108, 'STREAK', '12', 'sparkles', C(132, 190, 255))
+end
+
+SPECIAL_PAGES.Presets = function(page)
+    local function presetCard(order, name, desc, iconName, col, badge)
+        local card = glass(page, 0, 0, CARD_W, 80, 14, .65, false)
+        card.LayoutOrder = order
+
+        frame(card, 12, 18, 44, 44, col, .25, 22)
+        icon(card, iconName, 25, 31, 18, col)
+
+        text(card, name, 68, 14, 200, 22, 15, white, true)
+        text(card, desc, 68, 38, 220, 18, 11, muted)
+
+        local badgeBg = frame(card, CARD_W - 12 - 72, 12, 72, 22, col, .35, 11)
+        new('TextLabel', {
+            Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+            Text = badge, TextColor3 = white, TextSize = 10,
+            Font = Enum.Font.GothamBold,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center,
+        }, badgeBg)
+
+        button(card, 'LOAD', nil, CARD_W - 12 - 84, 46, 84, 26, function()
+            if notify then notify('Preset', name .. ' loaded — ' .. desc) end
+        end, true)
+    end
+
+    presetCard(1, 'Rage Mode', 'Maximum aggression', 'activity', C(255, 84, 112), 'POWER')
+    presetCard(2, 'Stealth', 'Low profile, low noise', 'sparkles', C(57, 190, 139), 'SILENT')
+    presetCard(3, 'Balanced', 'Everything in moderation', 'dashboard', C(132, 190, 255), 'DEFAULT')
+end
+
 local function render_page(page, def)
+    if SPECIAL_PAGES[def.name] then
+        SPECIAL_PAGES[def.name](page)
+        return
+    end
     local order = 0
-    for _, item in ipairs(def.items) do
+    for _, item in ipairs(def.items or {}) do
         order = order + 1
         if item.type == 'header' then build_header(page, item, order)
         elseif item.type == 'toggle' then build_toggle(page, item, order)
@@ -497,10 +583,9 @@ local function render_page(page, def)
     end
 end
 
--- build tabs + pages ----------------------------------------------------
 for i, def in ipairs(TABS) do
     local idx = i
-    tabs[i] = button(nav, def.name, def.icon, 7, 9 + (i - 1) * 44, 130, 36, function()
+    tabs[i] = button(nav, def.name, def.icon, 7, 9 + (i - 1) * TAB_STEP, 130, TAB_H, function()
         selectPage(idx)
     end)
     tabs[i].BackgroundTransparency = 1
@@ -527,20 +612,18 @@ for i, def in ipairs(TABS) do
     render_page(page, def)
 end
 
-text(nav, 'LIQUID ENGINE', 13, 270, 125, 20, 9, muted, true)
+text(nav, 'CHAN ENGINE', 13, 300, 125, 20, 9, muted, true)
 
--- reopen chip -----------------------------------------------------------
-reopen = button(root, 'Khanhly', 'sparkles', 0, 0, 130, 42, function()
+reopen = button(root, 'Chan Hub', 'sparkles', 0, 0, 130, 42, function()
     setOpen(true)
 end, true)
 reopen.AnchorPoint = Vector2.new(.5, 1)
 reopen.Position = UDim2.new(.5, 0, 1, -15)
 reopen.Visible = false
 
--- notification (dynamic island) ----------------------------------------
+-- notification ----------------------------------------------------------
 local ns = new('Frame', {
-    AnchorPoint = Vector2.new(.5, .5),
-    Position = UDim2.new(.5, 0, 0, -40),
+    AnchorPoint = Vector2.new(.5, .5), Position = UDim2.new(.5, 0, 0, -40),
     Size = pos(28, 28), BackgroundColor3 = C(19, 24, 35),
     BackgroundTransparency = .08, BorderSizePixel = 0,
     Visible = false, ZIndex = 30, ClipsDescendants = true,
@@ -582,9 +665,7 @@ end
 
 notify = function(a, b)
     if #queue < 5 then table.insert(queue, { tostring(a), tostring(b) }) end
-    if nstate == 'idle' and #queue > 0 then
-        begin(table.remove(queue, 1))
-    end
+    if nstate == 'idle' and #queue > 0 then begin(table.remove(queue, 1)) end
 end
 
 -- drag ------------------------------------------------------------------
@@ -615,7 +696,6 @@ on(UIS.InputBegan, function(i, processed)
     end
 end)
 
--- global slider drag ----------------------------------------------------
 on(UIS.InputChanged, function(i)
     if not draggingSlider then return end
     if i.UserInputType == Enum.UserInputType.MouseMovement
@@ -635,16 +715,14 @@ end)
 
 -- render loop -----------------------------------------------------------
 local time = 0
-local lastFrame = -1
-local lastSecond = -1
 
 on(Run.RenderStepped, function(dt)
     time += dt
     local d = math.min(dt, .1)
     local vp = root.AbsoluteSize
     if vp.X < 1 or vp.Y < 1 then return end
-    fit.Scale = math.max(.1, math.min(1, (vp.X - 24) / 620, (vp.Y - 32) / 420))
-    local sx, sy = 620 * fit.Scale / 2, 380 * fit.Scale / 2
+    fit.Scale = math.max(.1, math.min(1, (vp.X - 24) / 620, (vp.Y - 32) / 500))
+    local sx, sy = 620 * fit.Scale / 2, 420 * fit.Scale / 2
     local cy = vp.Y * .55
     offset = Vector2.new(
         math.clamp(offset.X, -math.max(0, vp.X / 2 - sx - 4), math.max(0, vp.X / 2 - sx - 4)),
@@ -653,8 +731,7 @@ on(Run.RenderStepped, function(dt)
     holder.Position = UDim2.new(.5, offset.X, .55, offset.Y)
     zoom.Scale = step(openSpring, d)
     if not visible and openSpring.x == openSpring.t then
-        holder.Visible = false
-        reopen.Visible = true
+        holder.Visible = false; reopen.Visible = true
     end
     if holder.Visible then
         local bob = math.sin(time * 2.5) * 3
@@ -727,7 +804,7 @@ on(gui.Destroying, function()
 end)
 
 task.defer(function()
-    if alive then notify('Welcome to Khanhly', 'Liquid Glass / Blox Fruits') end
+    if alive then notify('Welcome to Chan Hub', 'Liquid Glass · 9 pages loaded') end
 end)
 
-print('[KhanhlyBF] booted · 6 tabs ·', #tabs, 'nav items')
+print('[ChanHub] booted · 9 tabs ·', #tabs, 'nav items')
